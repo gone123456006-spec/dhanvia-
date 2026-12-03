@@ -65,6 +65,7 @@ export interface Lead {
   service: string
   source: string
   sourceDetail?: string
+  teamMember?: Pick<TeamPartner, 'name' | 'email' | 'phone'> | null
   assignedTo: UserRef | null
   assignedAt?: string
   priority: Priority
@@ -74,6 +75,7 @@ export interface Lead {
   status: LeadStatus
   stageChangedAt?: string
   dealValue: number
+  loanAmount?: number
   amountPaid: number
   lastInteractionAt?: string
   lastInteractionSummary?: string
@@ -90,6 +92,12 @@ export interface Lead {
   createdBy?: UserRef | null
   createdAt: string
   updatedAt: string
+}
+
+export interface TeamPartner {
+  name: string
+  email: string
+  phone: string
 }
 
 export interface Task {

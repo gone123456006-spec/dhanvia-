@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { contactPhone, serviceMegaMenus } from '../constants/data'
 import { getServiceCategoryPath } from '../constants/serviceCategoryPages'
 import { Brand } from './Brand'
-type NavigationIconName = 'home' | 'registration' | 'compliance' | 'ipr' | 'taxation' | 'services' | 'contact'
+type NavigationIconName = 'home' | 'registration' | 'compliance' | 'ipr' | 'taxation' | 'services' | 'contact' | 'team'
 
 const navigationIconPaths: Record<NavigationIconName, string[]> = {
   home: ['M3 10.5 12 3l9 7.5', 'M5.5 9v11h13V9', 'M9.5 20v-6h5v6'],
@@ -12,6 +12,7 @@ const navigationIconPaths: Record<NavigationIconName, string[]> = {
   taxation: ['M5 3h14v18H5z', 'M8 7h8', 'M8 11h2', 'M14 11h2', 'M8 15h2', 'M14 15h2', 'M8 18h8'],
   services: ['M3 8h18v12H3z', 'M8 8V5h8v3', 'M3 13h18', 'M10 13v2h4v-2'],
   contact: ['M5 4h4l2 5-2.5 1.5a15 15 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z'],
+  team: ['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z', 'M22 21v-2a4 4 0 0 0-3-3.87', 'M16 3.13a4 4 0 0 1 0 7.75'],
 }
 
 function NavigationIcon({ name }: { name: NavigationIconName }) {
@@ -168,6 +169,10 @@ export function SiteHeader({ onSelectService, isContactPage, isRegistrationPage 
           <a href="/contact" onClick={closeMenu}>
             <NavigationIcon name="contact" />
             <span>Contact Us</span>
+          </a>
+          <a href="/join-our-team" onClick={closeMenu}>
+            <NavigationIcon name="team" />
+            <span>Join our team</span>
           </a>
         </nav>
 

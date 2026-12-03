@@ -271,7 +271,11 @@ export function LeadsPage() {
                       </Link>
                       {lead.archived && <Badge>Archived</Badge>}
                     </td>
-                    <td><div>{lead.service}</div><small className="crm-muted">{lead.source}</small></td>
+                    <td>
+                      <div>{lead.service}{lead.loanAmount ? ` · ${formatCurrency(lead.loanAmount)}` : ''}</div>
+                      <small className="crm-muted">{lead.source}</small>
+                      {lead.teamMember && <small className="crm-muted">Referred by {lead.teamMember.name}</small>}
+                    </td>
                     <td><StageBadge stage={lead.stage} /></td>
                     <td><StatusBadge status={lead.status} /></td>
                     <td><PriorityBadge priority={lead.priority} />{lead.interest === 'hot' && <InterestBadge interest="hot" />}</td>
