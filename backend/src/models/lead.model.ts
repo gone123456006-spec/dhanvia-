@@ -5,6 +5,7 @@ const leadSchema = new Schema(
   {
     leadId: { type: String, required: true, unique: true },
     customer: { type: Schema.Types.ObjectId, ref: 'Customer', required: true, index: true },
+    teamMember: { type: Schema.Types.ObjectId, ref: 'TeamMember', default: null, index: true },
     name: { type: String, required: true, trim: true, maxlength: 120 },
     phone: { type: String, required: true, trim: true, maxlength: 20 },
     email: { type: String, trim: true, lowercase: true, maxlength: 254 },
@@ -20,6 +21,7 @@ const leadSchema = new Schema(
     status: { type: String, enum: leadStatuses, default: 'new' },
     stageChangedAt: { type: Date, default: Date.now },
     dealValue: { type: Number, min: 0, default: 0 },
+    loanAmount: { type: Number, min: 0, max: 1_000_000_000 },
     amountPaid: { type: Number, min: 0, default: 0 },
     lastInteractionAt: { type: Date },
     lastInteractionSummary: { type: String, trim: true, maxlength: 300 },

@@ -34,7 +34,7 @@ export function actorFor(user: AuthUser): Actor & { id: Types.ObjectId } {
   return { id: user._id, origin: 'user' }
 }
 
-const listFields = 'leadId name phone email service source sourceDetail assignedTo priority interest score stage status dealValue amountPaid lastInteractionAt lastInteractionSummary nextAction nextActionDueAt followUpAt createdAt updatedAt archived customer convertedAt'
+const listFields = 'leadId name phone email service source sourceDetail teamMember assignedTo priority interest score stage status dealValue loanAmount amountPaid lastInteractionAt lastInteractionSummary nextAction nextActionDueAt followUpAt createdAt updatedAt archived customer convertedAt'
 
 function csvList(value?: string): string[] | undefined {
   return value ? value.split(',').map((item) => item.trim()).filter(Boolean) : undefined
@@ -99,7 +99,7 @@ export async function listLeads(request: Request, response: Response): Promise<v
 
   const [items, total] = await Promise.all([
     LeadModel.find(filter).select(listFields).sort(sort).skip((query.page - 1) * query.limit).limit(query.limit)
-      .populate('assignedTo', 'name employeeCode').populate('customer', 'customerId').lean(),
+      .populate('assignedTo', 'name employeeCode').populate('teamMember', 'name email').populate('customer', 'customerId').lean(),
     LeadModel.countDocuments(filter),
   ])
   response.json(paged(items, total, query.page, query.limit))
@@ -150,7 +150,7 @@ export async function getLead(request: Request, response: Response): Promise<voi
   const user = currentUser(request)
   const lead = await loadAccessibleLead(user, request.params.id)
   const [populated, counts, openTasks] = await Promise.all([
-    LeadModel.findById(lead._id).populate('assignedTo', 'name email employeeCode phone').populate('customer').populate('createdBy', 'name').lean(),
+    LeadModel.findById(lead._id).populate('assignedTo', 'name email employeeCode phone').populate('teamMember', 'name email phone').populate('customer').populate('createdBy', 'name').lean(),
     Promise.all([
       CallModel.countDocuments({ lead: lead._id }),
       ConversationModel.countDocuments({ lead: lead._id }),

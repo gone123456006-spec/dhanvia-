@@ -36,6 +36,8 @@ const schema = z.object({
   KEEP_ALIVE: flag.default(true),
   KEEP_ALIVE_URL: z.url({ protocol: /^https?$/, error: 'KEEP_ALIVE_URL must be an http(s) URL' }).optional(),
   KEEP_ALIVE_INTERVAL_SECONDS: z.coerce.number().int().min(10).max(3600).default(30),
+  BREVO_API_KEY: z.string().trim().min(1).optional(),
+  BREVO_SENDER_EMAIL: z.email().optional(),
   /** Set automatically by Render to the service's public URL. */
   RENDER_EXTERNAL_URL: z.url().optional(),
 })
@@ -87,6 +89,8 @@ export const env = {
     ? values.KEEP_ALIVE_URL ?? (values.RENDER_EXTERNAL_URL ? new URL('/api/health', values.RENDER_EXTERNAL_URL).href : undefined)
     : undefined,
   keepAliveIntervalSeconds: values.KEEP_ALIVE_INTERVAL_SECONDS,
+  brevoApiKey: values.BREVO_API_KEY,
+  brevoSenderEmail: values.BREVO_SENDER_EMAIL,
 }
 
 if (isProduction && !env.cookieSecure) {
