@@ -36,13 +36,24 @@ const schema = z.object({
   KEEP_ALIVE: flag.default(true),
   KEEP_ALIVE_URL: z.url({ protocol: /^https?$/, error: 'KEEP_ALIVE_URL must be an http(s) URL' }).optional(),
   KEEP_ALIVE_INTERVAL_SECONDS: z.coerce.number().int().min(10).max(3600).default(30),
-  BREVO_API_KEY: z.string().trim().min(1).optional(),
+  BREVO_SMTP_HOST: z.string().trim().min(1).default('smtp-relay.brevo.com'),
+  BREVO_SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+  BREVO_SMTP_LOGIN: z.string().trim().min(1).optional(),
+  BREVO_SMTP_KEY: z.string().trim().min(1).optional(),
   BREVO_SENDER_EMAIL: z.email().optional(),
   /** Set automatically by Render to the service's public URL. */
   RENDER_EXTERNAL_URL: z.url().optional(),
 })
 
-const parsed = schema.safeParse(process.env)
+const environment = {
+  ...process.env,
+  BREVO_SMTP_HOST: process.env.BREVO_SMTP_HOST ?? process.env.SMTP_SERVER,
+  BREVO_SMTP_PORT: process.env.BREVO_SMTP_PORT ?? process.env.SMTP_PORT ?? process.env.Port,
+  BREVO_SMTP_LOGIN: process.env.BREVO_SMTP_LOGIN ?? process.env.SMTP_LOGIN ?? process.env.Login,
+  BREVO_SMTP_KEY: process.env.BREVO_SMTP_KEY ?? process.env.SMTP_KEY,
+}
+
+const parsed = schema.safeParse(environment)
 if (!parsed.success) {
   const problems = parsed.error.issues.map((issue) => `  - ${issue.path.join('.')}: ${issue.message}`).join('\n')
   throw new Error(`Invalid environment configuration:\n${problems}`)
@@ -89,7 +100,10 @@ export const env = {
     ? values.KEEP_ALIVE_URL ?? (values.RENDER_EXTERNAL_URL ? new URL('/api/health', values.RENDER_EXTERNAL_URL).href : undefined)
     : undefined,
   keepAliveIntervalSeconds: values.KEEP_ALIVE_INTERVAL_SECONDS,
-  brevoApiKey: values.BREVO_API_KEY,
+  brevoSmtpHost: values.BREVO_SMTP_HOST,
+  brevoSmtpPort: values.BREVO_SMTP_PORT,
+  brevoSmtpLogin: values.BREVO_SMTP_LOGIN,
+  brevoSmtpKey: values.BREVO_SMTP_KEY,
   brevoSenderEmail: values.BREVO_SENDER_EMAIL,
 }
 

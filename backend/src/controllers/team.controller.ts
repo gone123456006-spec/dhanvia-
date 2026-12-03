@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto'
 import type { Request, Response } from 'express'
 import mongoose, { mongo } from 'mongoose'
+import nodemailer from 'nodemailer'
 import { Readable } from 'node:stream'
 import { env } from '../config/env.js'
 import { HttpError } from '../middleware/errorHandler.js'
@@ -30,7 +31,7 @@ function getMember(response: Response): TeamMember {
 }
 
 export async function requestTeamOtp(request: Request, response: Response): Promise<void> {
-  if (!env.brevoApiKey || !env.brevoSenderEmail) {
+  if (!env.brevoSmtpLogin || !env.brevoSmtpKey || !env.brevoSenderEmail) {
     throw new HttpError(503, 'Team sign-in is temporarily unavailable. Please contact Dhanvia.')
   }
   const input = teamOtpRequestSchema.parse(request.body)
@@ -56,38 +57,42 @@ export async function requestTeamOtp(request: Request, response: Response): Prom
     { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
   )
 
-  let emailResponse: Awaited<ReturnType<typeof fetch>>
+  const transporter = nodemailer.createTransport({
+    host: env.brevoSmtpHost,
+    port: env.brevoSmtpPort,
+    secure: env.brevoSmtpPort === 465,
+    requireTLS: env.brevoSmtpPort === 587,
+    auth: { user: env.brevoSmtpLogin, pass: env.brevoSmtpKey },
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 10_000,
+  })
+
   try {
-    emailResponse = await fetch('https://api.brevo.com/v3/smtp/email', {
-      method: 'POST',
-      headers: {
-        'api-key': env.brevoApiKey,
-        'Content-Type': 'application/json',
-        accept: 'application/json',
-      },
-      body: JSON.stringify({
-        sender: { name: 'Dhanvia', email: env.brevoSenderEmail },
-        to: [{ email: input.email, name: input.name }],
-        subject: 'Your Dhanvia team sign-in code',
-        textContent: `Your Dhanvia sign-in code is ${code}. It expires in 10 minutes. If you did not request this, ignore this email.`,
-        htmlContent: `<p>Your Dhanvia sign-in code is <strong>${code}</strong>.</p><p>It expires in 10 minutes. If you did not request this, ignore this email.</p>`,
-      }),
-      signal: AbortSignal.timeout(10_000),
+    await transporter.sendMail({
+      from: { name: 'Dhanvia', address: env.brevoSenderEmail },
+      to: { name: input.name, address: input.email },
+      subject: 'Your Dhanvia team sign-in code',
+      text: `Your Dhanvia sign-in code is ${code}. It expires in 10 minutes. If you did not request this, ignore this email.`,
+      html: `<p>Your Dhanvia sign-in code is <strong>${code}</strong>.</p><p>It expires in 10 minutes. If you did not request this, ignore this email.</p>`,
     })
   } catch (error) {
     await TeamOtpModel.deleteOne({ email: input.email })
+    const errorCode = error instanceof Error && 'code' in error && typeof error.code === 'string' ? error.code : undefined
+    const responseCode = error instanceof Error && 'responseCode' in error && typeof error.responseCode === 'number'
+      ? error.responseCode
+      : undefined
     logger.warn('Brevo OTP request failed', {
       requestId: request.id,
       errorName: error instanceof Error ? error.name : 'UnknownError',
+      errorCode,
+      responseCode,
     })
     throw new HttpError(502, 'Could not send your sign-in email. Please try again later.')
+  } finally {
+    transporter.close()
   }
 
-  if (!emailResponse.ok) {
-    await TeamOtpModel.deleteOne({ email: input.email })
-    logger.warn('Brevo OTP request rejected', { requestId: request.id, status: emailResponse.status })
-    throw new HttpError(502, 'Could not send your sign-in email. Please try again later.')
-  }
   response.json({ message: 'A sign-in code has been sent to your Gmail address.' })
 }
 
