@@ -84,6 +84,8 @@ npm run dev
 
 The Vite dev server proxies `/api` to the backend on port 3001.
 
+The `/join-our-team` partner portal uses Brevo SMTP for Gmail OTP sign-in. Set `BREVO_SMTP_HOST`, `BREVO_SMTP_PORT`, `BREVO_SMTP_LOGIN`, `BREVO_SMTP_KEY`, and a verified `BREVO_SENDER_EMAIL` in `backend/.env` (and the API hosting environment) to enable sign-in. Keep the SMTP key private. Team referrals and uploaded documents are saved to the CRM leads and document workspace.
+
 If the API fails with `querySrv EBADRESP` while connecting to Atlas, your network's DNS server can't resolve `mongodb+srv://` records for Node. Set `DNS_SERVERS=8.8.8.8,1.1.1.1` in `backend/.env`.
 
 ### MongoDB Atlas setup
@@ -165,6 +167,7 @@ The image runs as a non-root user, has a built-in health check, and never contai
 | `GET /api/health/live` | Liveness: process is up |
 | `POST /api/leads` | Website consultation form |
 | `POST /api/support-requests` | Website contact form, returns a ticket number |
+| `/api/team/*` | Gmail OTP sign-in and partner lead/document workspace |
 | `/api/auth/*` | Admin login, logout, current user, change password (cookie session) |
 | `/api/admin/*` | CRM: leads, pipeline, calls, tasks, customers, team, reports, notifications, settings |
 
