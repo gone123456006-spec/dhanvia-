@@ -60,6 +60,31 @@ export const createSupportRequestSchema = z.object({
   website: honeypot,
 })
 
+const gmailAddress = z.string().trim().toLowerCase().email('Enter a valid Gmail address').max(254)
+  .refine((value) => value.endsWith('@gmail.com') || value.endsWith('@googlemail.com'), 'Use your Gmail address')
+const indianMobile = z.string().trim().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number')
+
+export const teamOtpRequestSchema = z.object({
+  name,
+  email: gmailAddress,
+  phone: indianMobile,
+})
+
+export const teamOtpVerifySchema = z.object({
+  email: gmailAddress,
+  code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code'),
+})
+
+export const teamLeadSchema = z.object({
+  name,
+  phone: indianMobile,
+  email: optionalEmail,
+  loanType: z.enum(['Home Loan', 'Personal Loan']),
+  loanAmount: z.preprocess(blankToUndefined, z.coerce.number().min(0).max(1_000_000_000).optional()),
+  city: optionalText(80),
+  notes: optionalText(2000),
+})
+
 // ── Auth & users ────────────────────────────────────────────────────────────
 
 export const loginSchema = z.object({

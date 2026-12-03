@@ -226,7 +226,9 @@ function OverviewTab({ detail, onChanged, onOpenTab }: { detail: LeadDetail; onC
         <Card title="Lead details">
           <dl className="crm-dl">
             <div><dt>Service</dt><dd>{lead.service}</dd></div>
+            {lead.loanAmount !== undefined && <div><dt>Requested loan</dt><dd>{formatCurrency(lead.loanAmount)}</dd></div>}
             <div><dt>Source</dt><dd>{lead.source}{lead.sourceDetail && <small className="crm-muted"> · {lead.sourceDetail}</small>}</dd></div>
+            {lead.teamMember && <div><dt>Team referral</dt><dd>{lead.teamMember.name} · {lead.teamMember.email}</dd></div>}
             <div><dt>Follow-up</dt><dd><DueLabel date={lead.followUpAt} /></dd></div>
             <div><dt>Call attempts</dt><dd>{lead.callAttempts} ({lead.connectedCalls} connected)</dd></div>
             <div><dt>Created</dt><dd>{formatDateTime(lead.createdAt)}{lead.createdBy && ` by ${lead.createdBy.name}`}</dd></div>

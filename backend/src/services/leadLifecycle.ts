@@ -166,11 +166,13 @@ export interface CreateLeadInput {
   priority?: Priority
   interest?: InterestLevel
   dealValue?: number
+  loanAmount?: number
   assignedTo?: string | null
   followUpAt?: Date
   notes?: string
   company?: string
   city?: string
+  teamMember?: Types.ObjectId
 }
 
 export async function createLead(
@@ -207,7 +209,7 @@ export async function createLead(
     archived: false,
   })
   if (existing) {
-    if (actor.origin === 'website') {
+    if (actor.origin === 'website' && !input.teamMember) {
       existing.lastInteractionAt = new Date()
       existing.lastInteractionSummary = `Repeat website enquiry${input.sourceDetail ? ` (${input.sourceDetail})` : ''}`
       await existing.save()
@@ -234,6 +236,7 @@ export async function createLead(
   const lead = new LeadModel({
     leadId: await nextFormattedId('lead', 'LD'),
     customer: customer._id,
+    teamMember: input.teamMember,
     name: input.name,
     phone,
     email: input.email ?? customer.email,
@@ -243,6 +246,7 @@ export async function createLead(
     priority: input.priority ?? 'medium',
     interest: input.interest ?? 'unknown',
     dealValue: input.dealValue ?? 0,
+    loanAmount: input.loanAmount,
     notes: input.notes,
     createdBy: actor.id,
     lastInteractionAt: actor.origin === 'website' ? new Date() : undefined,

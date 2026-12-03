@@ -20,6 +20,7 @@ import {
 import { registrationServiceCategories } from './constants/data'
 import { contactFaqs, homeFaqs, servicesFaqs } from './constants/faqs'
 import { useScrollReveal } from './hooks/useScrollReveal'
+import { TeamPortalPage } from './components/TeamPortalPage'
 
 const INTRO_SEEN_KEY = 'dhanvia-intro-seen'
 
@@ -62,10 +63,11 @@ function App() {
   useScrollReveal(entered)
 
   const currentPath = window.location.pathname.replace(/\/$/, '')
+  const isTeamPage = currentPath === '/join-our-team'
   const isContactPage = currentPath === '/contact'
   const isRegistrationPage = currentPath === '/company-registration' || currentPath === '/registration-details'
   const isServicesPage = currentPath === '/services'
-  const isInnerPage = isContactPage || isRegistrationPage || isServicesPage
+  const isInnerPage = isContactPage || isRegistrationPage || isServicesPage || isTeamPage
   const registrationCategory = new URLSearchParams(window.location.search).get('category')
     ?? 'Company Registration'
 
@@ -109,7 +111,9 @@ function App() {
       />
 
       <main>
-        {isContactPage ? (
+        {isTeamPage ? (
+          <TeamPortalPage />
+        ) : isContactPage ? (
           <>
             <ConsultationPage />
             <FAQ items={contactFaqs} />

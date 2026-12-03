@@ -45,6 +45,7 @@
 /* 9. Footer */
 @import './styles/footer.css';
 @import './styles/floating-contact.css';
+@import './styles/team-portal.css';
 
 /* 10. Intro splash, entrance and scroll animations */
 @import './styles/motion.css';

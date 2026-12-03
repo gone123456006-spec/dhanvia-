@@ -12,6 +12,7 @@ import { crmRouter } from './routes/crm.routes.js'
 import { cronRouter } from './routes/cron.routes.js'
 import { healthRouter } from './routes/health.routes.js'
 import { publicRouter } from './routes/public.routes.js'
+import { teamRouter } from './routes/team.routes.js'
 
 export const app = express()
 
@@ -48,6 +49,7 @@ app.use('/api', cookieParser())
 app.use('/api/health', healthRouter)
 app.use('/api/cron', cronRouter)
 app.use('/api', publicRouter)
+app.use('/api/team', teamRouter)
 app.use('/api/auth', authRouter)
 app.use('/api/admin', (_request, response, next) => {
   response.setHeader('Cache-Control', 'no-store')
