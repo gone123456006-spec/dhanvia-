@@ -106,6 +106,7 @@ export function TeamPortalPage() {
       setIdentity({ name: result.member.name, email: result.member.email, phone: result.member.phone.replace(/^\+91/, '') })
       setOtpRequested(false)
       setOtp('')
+      setMessage('Email verified. Your partner account is ready.')
       await loadLeads()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not verify that code.')
@@ -269,7 +270,7 @@ export function TeamPortalPage() {
             <div className="team-section-heading">
               <div>
                 <h2>{otpRequested ? 'Confirm' : 'Join'}</h2>
-                <p>{otpRequested ? `Enter the 6-digit code sent to ${identity.email}.` : 'We’ll use these details to set up your partner account.'}</p>
+                <p>{otpRequested ? `Enter the 6-digit code sent to ${identity.email} to verify your email and create your partner account.` : 'Submit your Gmail address to receive a verification code. Your partner account is created after you verify it.'}</p>
               </div>
             </div>
             {otpRequested ? (
@@ -279,7 +280,7 @@ export function TeamPortalPage() {
                 </label>
                 {error && <p className="team-alert team-alert-error team-field-wide" role="alert">{error}</p>}
                 <div className="team-form-actions team-field-wide">
-                  <button className="team-submit" type="submit" disabled={busy}>{busy ? 'Verifying…' : 'Next Step'} <span aria-hidden="true">→</span></button>
+                  <button className="team-submit" type="submit" disabled={busy}>{busy ? 'Verifying…' : 'Verify & create account'} <span aria-hidden="true">→</span></button>
                   <button className="team-end-task" type="button" onClick={endTask} disabled={busy}>End Task</button>
                 </div>
               </form>
@@ -296,9 +297,9 @@ export function TeamPortalPage() {
                 </label>
                 {error && <p className="team-alert team-alert-error team-field-wide" role="alert">{error}</p>}
                 {message && <p className="team-alert team-alert-success team-field-wide" role="status">{message}</p>}
-                <p className="team-form-note team-field-wide">We’ll email you a one-time code. No password needed.</p>
+                <p className="team-form-note team-field-wide">We’ll email a 6-digit code to your Gmail. No password needed.</p>
                 <div className="team-form-actions team-field-wide">
-                  <button className="team-submit" type="submit" disabled={busy}>{busy ? 'Sending…' : 'Next Step'} <span aria-hidden="true">→</span></button>
+                  <button className="team-submit" type="submit" disabled={busy}>{busy ? 'Sending…' : 'Send verification code'} <span aria-hidden="true">→</span></button>
                   <button className="team-end-task" type="button" onClick={endTask} disabled={busy}>End Task</button>
                 </div>
               </form>
