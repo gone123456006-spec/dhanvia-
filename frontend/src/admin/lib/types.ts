@@ -100,6 +100,33 @@ export interface TeamPartner {
   phone: string
 }
 
+export interface TeamPartnerApplication {
+  id: string
+  name: string
+  email: string
+  phone: string
+  status: 'pending' | 'approved' | 'rejected'
+  approvedAt?: string
+  rejectedAt?: string
+  rejectionReason?: string
+  leadCount: number
+  createdAt: string
+}
+
+export interface TeamPartnerReferral {
+  _id: string
+  leadId: string
+  name: string
+  phone: string
+  email?: string
+  service: string
+  loanAmount?: number
+  stage: LeadStage
+  status: LeadStatus
+  createdAt: string
+  assignedTo?: Pick<UserRef, 'name' | 'employeeCode'> | null
+}
+
 export interface Task {
   _id: string
   lead?: Pick<Lead, '_id' | 'leadId' | 'name' | 'phone' | 'service' | 'stage' | 'priority'> | null

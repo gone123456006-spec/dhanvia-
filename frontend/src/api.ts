@@ -84,6 +84,7 @@ export interface TeamMember {
   name: string
   email: string
   phone: string
+  status: 'pending' | 'approved' | 'rejected'
 }
 
 export interface TeamLead {
@@ -128,7 +129,7 @@ async function teamRequest<T>(path: string, method = 'GET', body?: unknown): Pro
 }
 
 export const teamApi = {
-  requestOtp: (input: { name: string; email: string; phone: string }) =>
+  requestOtp: (input: { mode: 'signup' | 'login'; name?: string; email: string; phone?: string }) =>
     teamRequest<{ message: string }>('/otp', 'POST', input),
   verifyOtp: (input: { email: string; code: string }) =>
     teamRequest<{ member: TeamMember }>('/verify', 'POST', input),

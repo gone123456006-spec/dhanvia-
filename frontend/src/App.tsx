@@ -46,7 +46,9 @@ function App() {
     sessionStorage.removeItem('selectedRegistrationService')
     return selectedService
   })
-  const [showIntro, setShowIntro] = useState(shouldPlayIntro)
+  const [showIntro, setShowIntro] = useState(() =>
+    window.location.pathname.replace(/\/$/, '') === '/join-our-team' ? false : shouldPlayIntro(),
+  )
   const [entered, setEntered] = useState(() => !showIntro)
   const handleIntroReveal = useCallback(() => setEntered(true), [])
   const handleIntroDone = useCallback(() => setShowIntro(false), [])
@@ -102,15 +104,17 @@ function App() {
   }
 
   return (
-    <div className={`site-shell${entered ? ' is-entered' : ''}`} id="top">
+    <div className={`site-shell${entered ? ' is-entered' : ''}${isTeamPage ? ' is-partner-portal' : ''}`} id="top">
       {showIntro && <IntroSplash onReveal={handleIntroReveal} onDone={handleIntroDone} />}
-      <SiteHeader
-        onSelectService={handleRegistrationServiceSelect}
-        isContactPage={isContactPage}
-        isRegistrationPage={isRegistrationPage || isServicesPage}
-      />
+      {!isTeamPage && (
+        <SiteHeader
+          onSelectService={handleRegistrationServiceSelect}
+          isContactPage={isContactPage}
+          isRegistrationPage={isRegistrationPage || isServicesPage}
+        />
+      )}
 
-      <main>
+      <main className={isTeamPage ? 'partner-portal-main' : undefined}>
         {isTeamPage ? (
           <TeamPortalPage />
         ) : isContactPage ? (
@@ -155,8 +159,8 @@ function App() {
         )}
       </main>
 
-      <SiteFooter isContactPage={isInnerPage} />
-      <FloatingContactButtons />
+      {!isTeamPage && <SiteFooter isContactPage={isInnerPage} />}
+      {!isTeamPage && <FloatingContactButtons />}
     </div>
   )
 }

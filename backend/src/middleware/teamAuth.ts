@@ -13,6 +13,7 @@ export interface TeamMember {
   name: string
   email: string
   phone: string
+  status: 'pending' | 'approved' | 'rejected'
 }
 
 declare module 'express-serve-static-core' {
@@ -48,13 +49,14 @@ export async function requireTeamSession(request: Request, response: Response, n
   }).lean()
   if (!session) throw new HttpError(401, 'Your session has expired. Please sign in again')
 
-  const member = await TeamMemberModel.findById(session.member).select('name email phone').lean()
+  const member = await TeamMemberModel.findById(session.member).select('name email phone status').lean()
   if (!member) throw new HttpError(401, 'Team account not found')
   response.locals.teamMember = {
     _id: member._id,
     name: member.name,
     email: member.email,
     phone: member.phone,
+    status: member.status ?? 'approved',
   }
   next()
 }

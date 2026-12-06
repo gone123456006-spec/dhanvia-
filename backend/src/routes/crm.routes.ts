@@ -41,6 +41,12 @@ import { report, teamPerformance } from '../controllers/reports.controller.js'
 import { createRole, deleteRole, listRoles, updateRole } from '../controllers/roles.controller.js'
 import { getSettingsHandler, getSocialAccounts, meta, updateSettings, updateSocialAccounts } from '../controllers/settings.controller.js'
 import { listSupportRequests, updateSupportRequest } from '../controllers/support.controller.js'
+import {
+  approveTeamPartner,
+  listTeamPartners,
+  listTeamPartnerLeads,
+  rejectTeamPartner,
+} from '../controllers/team.controller.js'
 import { createTaskHandler, listTasks, updateTask } from '../controllers/tasks.controller.js'
 import { createUser, listUsers, resetUserPassword, updateUser } from '../controllers/users.controller.js'
 import { requireAuth, requirePermission, requireSuperAdmin } from '../middleware/auth.js'
@@ -106,6 +112,10 @@ crmRouter.get('/users', listUsers)
 crmRouter.post('/users', requireSuperAdmin, createUser)
 crmRouter.patch('/users/:id', requireSuperAdmin, updateUser)
 crmRouter.post('/users/:id/reset-password', requireSuperAdmin, resetUserPassword)
+crmRouter.get('/team-partners', requireSuperAdmin, listTeamPartners)
+crmRouter.get('/team-partners/:id/leads', requireSuperAdmin, listTeamPartnerLeads)
+crmRouter.post('/team-partners/:id/approve', requireSuperAdmin, approveTeamPartner)
+crmRouter.post('/team-partners/:id/reject', requireSuperAdmin, rejectTeamPartner)
 
 crmRouter.get('/roles', requireSuperAdmin, listRoles)
 crmRouter.post('/roles', requireSuperAdmin, createRole)

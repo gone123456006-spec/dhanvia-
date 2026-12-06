@@ -3,8 +3,9 @@ import { Schema, model } from 'mongoose'
 const teamOtpSchema = new Schema(
   {
     email: { type: String, required: true, trim: true, lowercase: true, unique: true },
-    name: { type: String, required: true, trim: true, maxlength: 120 },
-    phone: { type: String, required: true, trim: true, maxlength: 16 },
+    mode: { type: String, enum: ['signup', 'login'], required: true },
+    name: { type: String, trim: true, maxlength: 120 },
+    phone: { type: String, trim: true, maxlength: 16 },
     codeHash: { type: String, required: true },
     salt: { type: String, required: true },
     attempts: { type: Number, default: 0 },

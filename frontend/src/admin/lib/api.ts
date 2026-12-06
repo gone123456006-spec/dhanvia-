@@ -77,6 +77,18 @@ export async function downloadFile(path: string, fallbackName: string): Promise<
   URL.revokeObjectURL(url)
 }
 
+export async function fetchFile(path: string): Promise<Blob> {
+  const response = await fetch(`${apiBase}${path}`, {
+    credentials: 'include',
+    headers: { 'X-Requested-With': 'dhanvia-admin' },
+  })
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}))
+    throw new ApiError(response.status, data.error ?? 'File preview failed', data)
+  }
+  return response.blob()
+}
+
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message
   if (error instanceof Error) return error.message

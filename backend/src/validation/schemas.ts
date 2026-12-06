@@ -65,9 +65,15 @@ const gmailAddress = z.string().trim().toLowerCase().email('Enter a valid Gmail 
 const indianMobile = z.string().trim().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number')
 
 export const teamOtpRequestSchema = z.object({
-  name,
+  mode: z.enum(['signup', 'login']),
+  name: name.optional(),
   email: gmailAddress,
-  phone: indianMobile,
+  phone: indianMobile.optional(),
+}).superRefine((input, context) => {
+  if (input.mode === 'signup') {
+    if (!input.name) context.addIssue({ code: 'custom', path: ['name'], message: 'Enter your full name.' })
+    if (!input.phone) context.addIssue({ code: 'custom', path: ['phone'], message: 'Enter a valid 10-digit Indian mobile number.' })
+  }
 })
 
 export const teamOtpVerifySchema = z.object({

@@ -1,14 +1,15 @@
 import { useState, type FormEvent } from 'react'
 import { DateRange } from '../components/DateRange'
 import { PageHeader } from '../components/Layout'
-import { Avatar, Badge, Button, Card, Drawer, EmptyState, ErrorState, Field, IconButton, Input, ProgressBar, Select, Skeleton, Toggle } from '../components/ui'
+import { StageBadge, StatusBadge } from '../components/badges'
+import { Avatar, Badge, Button, Card, Drawer, EmptyState, ErrorState, Field, IconButton, Input, Pagination, ProgressBar, Select, Skeleton, Toggle } from '../components/ui'
 import { useConfirm, useSession, useToast } from '../context/contexts'
 import { api, ApiError, qs } from '../lib/api'
 import { effectivePermissions, permissionGroups, permissionLabels } from '../lib/constants'
 import { defaultRange, formatCurrency, formatDate, formatDuration, formatNumber, formatPercent, formatRelative } from '../lib/format'
 import { useQuery } from '../lib/hooks'
 import { navigate } from '../lib/router'
-import type { CustomRole, PermissionKey, Role, User } from '../lib/types'
+import type { CustomRole, Paged, PermissionKey, Role, TeamPartnerApplication, TeamPartnerReferral, User } from '../lib/types'
 import { AccessSummary } from './RolesPage'
 
 interface PerformanceRow {
@@ -37,11 +38,15 @@ interface PerformanceRow {
 
 export function TeamPage() {
   const { meta } = useSession()
+  const toast = useToast()
+  const confirm = useConfirm()
   const isSuperAdmin = meta.capabilities.isSuperAdmin
   const [range, setRange] = useState(defaultRange)
   const performance = useQuery(`team:${range.from}:${range.to}`, () => api.get<{ rows: PerformanceRow[] }>(`/admin/team/performance${qs(range)}`), { pollMs: 120_000 })
   const users = useQuery('users', () => api.get<{ items: User[] }>('/admin/users'), { enabled: isSuperAdmin })
+  const partners = useQuery('team-partners', () => api.get<{ items: TeamPartnerApplication[] }>('/admin/team-partners'), { enabled: isSuperAdmin })
   const [editing, setEditing] = useState<User | 'new' | null>(null)
+  const [selectedPartner, setSelectedPartner] = useState<TeamPartnerApplication | null>(null)
 
   const rows = performance.data?.rows ?? []
   const roleNames = new Map((users.data?.items ?? []).filter((user) => user.customRoleName).map((user) => [user.id, user.customRoleName as string]))
@@ -53,11 +58,41 @@ export function TeamPage() {
     overdue: sum.overdue + row.overdueTasks,
   }), { calls: 0, connected: 0, conversions: 0, revenue: 0, overdue: 0 })
 
+  async function approvePartner(partner: TeamPartnerApplication) {
+    try {
+      await api.post<{ message: string }>(`/admin/team-partners/${partner.id}/approve`, {})
+      toast.success(`${partner.name} approved`)
+      await partners.reload({ silent: true })
+    } catch (caught) {
+      toast.error(caught)
+    }
+  }
+
+  async function rejectPartner(partner: TeamPartnerApplication) {
+    const reason = await confirm({
+      title: `Reject ${partner.name}`,
+      message: 'This partner will not be able to submit leads. You can approve them again later.',
+      confirmLabel: 'Reject partner',
+      tone: 'danger',
+      input: { label: 'Reason (optional)', placeholder: 'Reason shown only in the admin panel' },
+    })
+    if (reason === false) return
+    try {
+      await api.post<{ message: string }>(`/admin/team-partners/${partner.id}/reject`, {
+        reason: typeof reason === 'string' ? reason : '',
+      })
+      toast.success(`${partner.name} rejected`)
+      await partners.reload({ silent: true })
+    } catch (caught) {
+      toast.error(caught)
+    }
+  }
+
   return (
     <>
       <PageHeader
         title="Team"
-        description="Targets, calling activity, follow-ups, conversions, revenue and workload per employee."
+        description="Employee performance, partner accounts, referral leads and approval status."
         actions={<DateRange value={range} onChange={setRange} />}
       />
 
@@ -119,6 +154,75 @@ export function TeamPage() {
       </Card>
 
       {isSuperAdmin && (
+        <Card title="Partner applications" padded={false}>
+          {partners.error && !partners.data ? <ErrorState error={partners.error} onRetry={() => void partners.reload()} /> : !partners.data ? <Skeleton rows={4} /> : partners.data.items.length === 0 ? (
+            <EmptyState icon="team" title="No partner accounts yet" />
+          ) : (
+            <div className="crm-table-wrap">
+              <table className="crm-table">
+                <thead><tr><th>Partner</th><th>Mobile</th><th>Leads pushed</th><th>Status</th><th>Requested</th><th /></tr></thead>
+                <tbody>
+                  {partners.data.items.map((partner) => (
+                    <tr key={partner.id}>
+                      <td><div className="crm-person"><Avatar name={partner.name} /><span><strong>{partner.name}</strong><small>{partner.email}</small></span></div></td>
+                      <td>{partner.phone}</td>
+                      <td>{formatNumber(partner.leadCount)}</td>
+                      <td>{partner.status === 'approved'
+                        ? <Badge tone="green" dot>Approved</Badge>
+                        : partner.status === 'rejected'
+                          ? <Badge tone="red" dot>Rejected</Badge>
+                          : <Badge tone="amber" dot>Waiting approval</Badge>}</td>
+                      <td>{formatRelative(partner.createdAt)}</td>
+                      <td className="crm-row-actions">
+                        {partner.status !== 'approved' && (
+                          <Button size="sm" variant="primary" onClick={() => void approvePartner(partner)}>Approve</Button>
+                        )}
+                        {partner.status !== 'rejected' && (
+                          <Button size="sm" variant="ghost" onClick={() => void rejectPartner(partner)}>Reject</Button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
+
+      {isSuperAdmin && (
+        <Card title="Partner directory · accounts, referrals and lead details" padded={false}>
+          {partners.error && !partners.data ? <ErrorState error={partners.error} onRetry={() => void partners.reload()} /> : !partners.data ? <Skeleton rows={4} /> : partners.data.items.length === 0 ? (
+            <EmptyState title="No partner accounts yet" description="New accounts from the partner portal will appear here." />
+          ) : (
+            <div className="crm-table-wrap">
+              <table className="crm-table">
+                <thead><tr><th>Partner</th><th>Phone</th><th>Account</th><th>Referrals</th><th>Joined</th><th /></tr></thead>
+                <tbody>
+                  {partners.data.items.map((partner) => (
+                    <tr key={partner.id}>
+                      <td><div className="crm-person"><Avatar name={partner.name} /><span><strong>{partner.name}</strong><small>{partner.email}</small></span></div></td>
+                      <td>{partner.phone}</td>
+                      <td>{partner.status === 'approved'
+                        ? <Badge tone="green" dot>Approved</Badge>
+                        : partner.status === 'rejected'
+                          ? <Badge tone="red" dot>Rejected</Badge>
+                          : <Badge tone="amber" dot>Waiting approval</Badge>}</td>
+                      <td>{formatNumber(partner.leadCount)}</td>
+                      <td>{formatRelative(partner.createdAt)}</td>
+                      <td><Button size="sm" variant="ghost" onClick={() => setSelectedPartner(partner)}>View details</Button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
+
+      {selectedPartner && <PartnerDetailsDrawer partner={selectedPartner} onClose={() => setSelectedPartner(null)} />}
+
+      {isSuperAdmin && (
         <Card title="Employees" actions={<Button variant="primary" size="sm" icon="plus" onClick={() => setEditing('new')}>Add employee</Button>} padded={false}>
           {users.error && !users.data ? <ErrorState error={users.error} onRetry={() => void users.reload()} /> : !users.data ? <Skeleton rows={4} /> : (
             <div className="crm-table-wrap">
@@ -165,6 +269,58 @@ export function TeamPage() {
         />
       )}
     </>
+  )
+}
+
+function PartnerDetailsDrawer({ partner, onClose }: { partner: TeamPartnerApplication; onClose: () => void }) {
+  const [page, setPage] = useState(1)
+  const leads = useQuery(
+    `partner-leads:${partner.id}:${page}`,
+    () => api.get<Paged<TeamPartnerReferral>>(`/admin/team-partners/${partner.id}/leads?page=${page}&limit=25`),
+  )
+
+  return (
+    <Drawer open onClose={onClose} title={partner.name} subtitle="Partner account and submitted referrals">
+      <div className="crm-stack">
+        <Card title="Partner details">
+          <dl className="crm-dl">
+            <div><dt>Email</dt><dd>{partner.email}</dd></div>
+            <div><dt>Phone</dt><dd>{partner.phone}</dd></div>
+            <div><dt>Account status</dt><dd>{partner.status === 'approved' ? 'Approved' : partner.status === 'rejected' ? 'Rejected' : 'Waiting approval'}</dd></div>
+            <div><dt>Joined</dt><dd>{formatRelative(partner.createdAt)}</dd></div>
+            {partner.approvedAt && <div><dt>Approved</dt><dd>{formatRelative(partner.approvedAt)}</dd></div>}
+            {partner.rejectionReason && <div><dt>Rejection reason</dt><dd>{partner.rejectionReason}</dd></div>}
+          </dl>
+        </Card>
+        <Card title={`Submitted referrals${leads.data ? ` (${leads.data.total})` : ''}`} padded={false}>
+          {leads.error && !leads.data ? <ErrorState error={leads.error} onRetry={() => void leads.reload()} /> : !leads.data ? <Skeleton rows={4} /> : leads.data.items.length === 0 ? (
+            <EmptyState title="No referrals yet" description="Leads submitted by this partner will appear here." />
+          ) : (
+            <>
+              <div className="crm-table-wrap">
+                <table className="crm-table">
+                  <thead><tr><th>Lead / customer</th><th>Contact</th><th>Service</th><th>Stage</th><th>Status</th><th>Submitted</th><th /></tr></thead>
+                  <tbody>
+                    {leads.data.items.map((lead) => (
+                      <tr key={lead._id}>
+                        <td><strong>{lead.leadId}</strong><small>{lead.name}</small></td>
+                        <td>{lead.phone}<small>{lead.email ?? 'No email provided'}</small></td>
+                        <td>{lead.service}{lead.loanAmount ? <small>{formatCurrency(lead.loanAmount)}</small> : null}</td>
+                        <td><StageBadge stage={lead.stage} /></td>
+                        <td><StatusBadge status={lead.status} /></td>
+                        <td>{formatRelative(lead.createdAt)}</td>
+                        <td><Button size="sm" variant="ghost" onClick={() => navigate(`/admin/leads/${lead._id}`)}>Full lead details</Button></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <Pagination page={leads.data.page} totalPages={leads.data.totalPages} total={leads.data.total} limit={leads.data.limit} onPage={setPage} />
+            </>
+          )}
+        </Card>
+      </div>
+    </Drawer>
   )
 }
 
