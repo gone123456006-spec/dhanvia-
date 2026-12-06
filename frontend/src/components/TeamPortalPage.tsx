@@ -204,72 +204,96 @@ export function TeamPortalPage() {
     }
   }
 
+  const completedLeadCount = leads.filter((item) => ['converted', 'completed'].includes(item.status)).length
+  const inProgressLeadCount = leads.filter((item) => item.stage !== 'new' && !['converted', 'completed', 'lost'].includes(item.status)).length
+  const pipelineItems = [
+    { label: 'New', count: leads.filter((item) => item.stage === 'new').length },
+    { label: 'In progress', count: leads.filter((item) => item.stage !== 'new' && !['converted', 'completed', 'lost'].includes(item.status)).length },
+    { label: 'Completed', count: completedLeadCount },
+    { label: 'Not proceeding', count: leads.filter((item) => item.status === 'lost').length },
+  ]
+  const pipelineMax = Math.max(1, ...pipelineItems.map((item) => item.count))
+
   return (
     <section className={`team-page${member ? ' team-page-account' : ' team-page-auth'}`} aria-labelledby="team-page-title">
       <div className="team-panel">
-        <header className="team-panel-header">
-          <div className="team-heading-row">
-            <div>
-              <h1 id="team-page-title">{member ? 'Partner dashboard' : 'Partner portal'}</h1>
-              <p>{member ? 'Manage your partner profile and customer referrals.' : 'Sign in or create your partner account.'}</p>
+        {!member && (
+          <header className="team-panel-header">
+            <div className="team-heading-row">
+              <div>
+                <h1 id="team-page-title">Partner portal</h1>
+                <p>Sign in or create your partner account.</p>
+              </div>
             </div>
-            {member && member.status !== 'approved' && <button type="button" className="team-signout" onClick={() => void signOut()} disabled={busy}>Sign out</button>}
-          </div>
-        </header>
+          </header>
+        )}
 
-        {sessionError && <p className="team-alert team-alert-error team-session-error" role="alert">{sessionError}</p>}
+        {sessionError && !member && <p className="team-alert team-alert-error team-session-error" role="alert">{sessionError}</p>}
 
         {loadingSession ? (
           <div className="team-panel-body team-loading" role="status">Loading your workspace…</div>
         ) : member ? (member.status === 'approved' ? (
           <div className="team-account-layout">
             <aside className="team-account-sidebar" aria-label="Partner account">
+              <div className="team-account-brand">
+                <strong>Dhanvia</strong>
+                <span>PARTNER WORKSPACE</span>
+              </div>
+              <span className="team-sidebar-section-label">WORKSPACE</span>
+              <nav className="team-account-nav" aria-label="Partner dashboard">
+                <button type="button" className={accountTab === 'overview' ? 'is-active' : ''} aria-current={accountTab === 'overview' ? 'page' : undefined} onClick={() => setAccountTab('overview')}>Overview</button>
+                <button type="button" className={accountTab === 'submit' ? 'is-active' : ''} aria-current={accountTab === 'submit' ? 'page' : undefined} onClick={() => setAccountTab('submit')}>Submit a lead</button>
+                <button type="button" className={accountTab === 'leads' ? 'is-active' : ''} aria-current={accountTab === 'leads' ? 'page' : undefined} onClick={() => setAccountTab('leads')}>My leads <small>{leads.length}</small></button>
+              </nav>
               <div className="team-profile-card">
-                <span className="team-profile-label">PARTNER PROFILE</span>
+                <span className="team-profile-label">ACCOUNT</span>
                 <strong>{member.name}</strong>
-                <span className="team-profile-role">Dhanvia partner</span>
                 <span className="team-profile-status"><i /> Approved account</span>
                 <div className="team-profile-details">
                   <span>Email</span><strong>{member.email}</strong>
                   <span>Mobile</span><strong>+91 {identity.phone}</strong>
                 </div>
               </div>
-              <nav className="team-account-nav" aria-label="Partner dashboard">
-                <button type="button" className={accountTab === 'overview' ? 'is-active' : ''} aria-current={accountTab === 'overview' ? 'page' : undefined} onClick={() => setAccountTab('overview')}>Overview</button>
-                <button type="button" className={accountTab === 'submit' ? 'is-active' : ''} aria-current={accountTab === 'submit' ? 'page' : undefined} onClick={() => setAccountTab('submit')}>Submit a lead</button>
-                <button type="button" className={accountTab === 'leads' ? 'is-active' : ''} aria-current={accountTab === 'leads' ? 'page' : undefined} onClick={() => setAccountTab('leads')}>My leads <small>{leads.length}</small></button>
-              </nav>
               <button type="button" className="team-account-logout" onClick={() => void signOut()} disabled={busy}>Sign out</button>
             </aside>
 
             <div className="team-account-main">
               <div className="team-account-heading">
-                <div><span className="team-eyebrow">PARTNER WORKSPACE</span><h2>{accountTab === 'overview' ? 'Overview' : accountTab === 'submit' ? 'Submit a lead' : 'My leads'}</h2></div>
-                <span className="team-profile-status"><i /> Account active</span>
+                <div>
+                  <span className="team-eyebrow">PARTNER WORKSPACE</span>
+                  <h2 id="team-page-title">{accountTab === 'overview' ? 'Dashboard' : accountTab === 'submit' ? 'Submit a lead' : 'My leads'}</h2>
+                  <p>{accountTab === 'overview' ? 'A clear view of your customer referrals and their progress.' : accountTab === 'submit' ? 'Share a customer referral with the Dhanvia team.' : 'Review the latest stage and status of your referrals.'}</p>
+                </div>
+                {accountTab !== 'submit' && <button type="button" className="team-submit team-dashboard-primary" onClick={() => setAccountTab('submit')}>Submit a lead</button>}
               </div>
+              {sessionError && <p className="team-alert team-alert-error team-dashboard-message" role="alert">{sessionError}</p>}
               {message && <p className="team-alert team-alert-success team-dashboard-message" role="status">{message}</p>}
               {error && accountTab !== 'submit' && <p className="team-alert team-alert-error team-dashboard-message" role="alert">{error}</p>}
 
               {accountTab === 'overview' && (
                 <section className="team-dashboard-overview">
-                  <div className="team-welcome-card">
-                    <div><span>PARTNER ACCOUNT</span><h3>Welcome back, {member.name.split(/\s+/)[0]}</h3><p>Track your referrals and share a new customer lead with our team.</p></div>
-                  </div>
                   <div className="team-dashboard-stats">
                     <div><span>Total referrals</span><strong>{leads.length}</strong><small>Leads shared with Dhanvia</small></div>
-                    <div><span>In progress</span><strong>{leads.filter((item) => !['converted', 'completed', 'lost'].includes(item.status)).length}</strong><small>Being followed up</small></div>
-                    <div><span>Completed</span><strong>{leads.filter((item) => ['converted', 'completed'].includes(item.status)).length}</strong><small>Successfully completed</small></div>
+                    <div><span>In progress</span><strong>{inProgressLeadCount}</strong><small>Being followed up</small></div>
+                    <div><span>Completed</span><strong>{completedLeadCount}</strong><small>Successfully completed</small></div>
                   </div>
-                  <div className="team-dashboard-actions">
-                    <button type="button" onClick={() => setAccountTab('submit')}><strong>Submit a new referral</strong><small>Share a customer lead with the Dhanvia team.</small><span>Open referral form</span></button>
-                    <button type="button" onClick={() => setAccountTab('leads')}><strong>View your referrals</strong><small>Review the latest status of your submitted leads.</small><span>Open lead tracker</span></button>
+                  <div className="team-dashboard-lower">
+                    <section className="team-dashboard-card team-recent-leads">
+                      <div className="team-dashboard-card-header"><div><h3>Recent referrals</h3><p>Your latest submitted customer leads</p></div><button type="button" onClick={() => setAccountTab('leads')}>View all</button></div>
+                      {leads.length === 0 ? <p className="team-empty">No referrals yet. Submit a lead to see its progress here.</p> : <TeamLeadTable leads={leads.slice(0, 5)} />}
+                    </section>
+                    <section className="team-dashboard-card team-pipeline-card">
+                      <div className="team-dashboard-card-header"><div><h3>Referral pipeline</h3><p>Current status of your leads</p></div></div>
+                      <div className="team-pipeline-list">
+                        {pipelineItems.map((item) => (
+                          <div className="team-pipeline-item" key={item.label}>
+                            <div><span>{item.label}</span><strong>{item.count}</strong></div>
+                            <div className="team-pipeline-track"><i style={{ width: `${(item.count / pipelineMax) * 100}%` }} /></div>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
                   </div>
-                  <section className="team-dashboard-card team-recent-leads">
-                    <div className="team-dashboard-card-header"><div><h3>Recent referrals</h3><p>Your latest submitted customer leads</p></div><button type="button" onClick={() => setAccountTab('leads')}>View all</button></div>
-                    {leads.length === 0 ? <p className="team-empty">No referrals yet. Share your first lead to get started.</p> : (
-                      <ul className="team-lead-list">{leads.slice(0, 3).map((item) => <TeamLeadRow key={item._id} lead={item} />)}</ul>
-                    )}
-                  </section>
                 </section>
               )}
 
@@ -322,31 +346,34 @@ export function TeamPortalPage() {
                 <div className="team-dashboard-card-header"><div><h3>Your referrals</h3><p>Follow the latest stage and status for each lead you submitted.</p></div><span className="team-lead-total">{leads.length} total</span></div>
                 {loadingLeads ? <div className="team-list-loading">Loading your leads…</div> : leads.length === 0 ? (
                   <p className="team-empty">No referrals yet. Share a new lead to see it here.</p>
-                ) : (
-                  <ul className="team-lead-list">{leads.map((item) => <TeamLeadRow key={item._id} lead={item} />)}</ul>
-                )}
+                ) : <TeamLeadTable leads={leads} />}
               </section>
             </div>
           </div>
         ) : (
           <div className="team-account-layout">
             <aside className="team-account-sidebar" aria-label="Partner profile">
+              <div className="team-account-brand">
+                <strong>Dhanvia</strong>
+                <span>PARTNER WORKSPACE</span>
+              </div>
               <div className="team-profile-card">
-                <span className="team-profile-label">PARTNER PROFILE</span>
+                <span className="team-profile-label">ACCOUNT</span>
                 <strong>{member.name}</strong>
-                <span className="team-profile-role">Dhanvia partner</span>
                 <span className={`team-profile-status ${member.status === 'rejected' ? 'is-rejected' : 'is-pending'}`}><i /> {member.status === 'rejected' ? 'Not approved' : 'Approval pending'}</span>
                 <div className="team-profile-details">
                   <span>Email</span><strong>{member.email}</strong>
                   <span>Mobile</span><strong>+91 {identity.phone}</strong>
                 </div>
               </div>
+              <button type="button" className="team-account-logout" onClick={() => void signOut()} disabled={busy}>Sign out</button>
             </aside>
             <div className="team-account-main">
               <div className="team-account-heading">
-                <div><span className="team-eyebrow">PARTNER WORKSPACE</span><h2>Account status</h2></div>
+                <div><span className="team-eyebrow">PARTNER WORKSPACE</span><h2 id="team-page-title">Account status</h2><p>Your partner account review and approval status.</p></div>
                 <span className={`team-profile-status ${member.status === 'rejected' ? 'is-rejected' : 'is-pending'}`}><i /> {member.status === 'rejected' ? 'Not approved' : 'Pending review'}</span>
               </div>
+              {sessionError && <p className="team-alert team-alert-error team-dashboard-message" role="alert">{sessionError}</p>}
               <section className="team-dashboard-card team-approval-card">
                 <span className="team-eyebrow">APPLICATION STATUS</span>
                 <h3>{member.status === 'rejected' ? 'We could not approve this account' : 'Your application is under review'}</h3>
@@ -418,11 +445,26 @@ export function TeamPortalPage() {
   )
 }
 
-function TeamLeadRow({ lead }: { lead: TeamLead }) {
+function TeamLeadTable({ leads }: { leads: TeamLead[] }) {
   return (
-    <li className="team-lead-row">
-      <div className="team-lead-info"><strong>{lead.name}</strong><span>{lead.leadId} · {lead.service}</span><small>{formatDate(lead.createdAt)}{lead.documentCount ? ` · ${lead.documentCount} document${lead.documentCount === 1 ? '' : 's'}` : ''}</small></div>
-      <span className={`team-stage-pill team-stage-${lead.stage}`}>{stageLabel(lead.stage)} · {stageLabel(lead.status)}</span>
-    </li>
+    <div className="team-table-wrap">
+      <table className="team-lead-table">
+        <thead>
+          <tr><th>Customer</th><th>Loan type</th><th>Stage</th><th>Status</th><th>Submitted</th><th>Files</th></tr>
+        </thead>
+        <tbody>
+          {leads.map((lead) => (
+            <tr key={lead._id}>
+              <td><strong>{lead.name}</strong><small>{lead.leadId}</small></td>
+              <td>{lead.service}</td>
+              <td>{stageLabel(lead.stage)}</td>
+              <td><span className={`team-stage-pill team-stage-${lead.status}`}>{stageLabel(lead.status)}</span></td>
+              <td>{formatDate(lead.createdAt)}</td>
+              <td>{lead.documentCount || '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }

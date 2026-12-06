@@ -47,9 +47,12 @@
 .featured-money-service > img {
   display: block;
   width: 100%;
-  aspect-ratio: 1.72;
-  object-fit: cover;
-  object-position: 10% center;
+  height: auto;
+  aspect-ratio: 1000 / 356;
+  object-fit: contain;
+  object-position: center;
+  background: #fff;
+  transform: scale(1.035);
 }
 
 .featured-money-service-content {
@@ -118,7 +121,6 @@
   .featured-money-services-inner { width: calc(100% - 36px); }
   .featured-money-services-heading { margin-bottom: 20px; }
   .featured-money-services-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .featured-money-service > img { aspect-ratio: 1.8; }
   .featured-money-service-content { padding: 17px 18px 19px; }
   .featured-money-service h3 { font-size: 1.2rem; }
   .featured-money-service p { margin-block: 9px 15px; font-size: .9rem; }
