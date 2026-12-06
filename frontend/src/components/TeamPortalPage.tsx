@@ -19,6 +19,8 @@ export function TeamPortalPage() {
   const [loadingLeads, setLoadingLeads] = useState(false)
   const [sessionError, setSessionError] = useState('')
   const [identity, setIdentity] = useState({ name: '', email: '', phone: '' })
+  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login')
+  const [accountTab, setAccountTab] = useState<'overview' | 'submit' | 'leads'>('overview')
   const [otpRequested, setOtpRequested] = useState(false)
   const [otp, setOtp] = useState('')
   const [busy, setBusy] = useState(false)
@@ -58,8 +60,10 @@ export function TeamPortalPage() {
       if (!active) return
       setMember(current)
       setIdentity({ name: current.name, email: current.email, phone: current.phone.replace(/^\+91/, '') })
-      const result = await teamApi.leads()
-      if (active) setLeads(result.items)
+      if (current.status === 'approved') {
+        const result = await teamApi.leads()
+        if (active) setLeads(result.items)
+      }
     }).catch((caught: unknown) => {
       if (!active) return
       if (!(caught instanceof ApiError) || caught.status !== 401) {
@@ -71,21 +75,48 @@ export function TeamPortalPage() {
     return () => { active = false }
   }, [])
 
+  useEffect(() => {
+    if (!member || member.status !== 'pending') return
+    let active = true
+    const timer = window.setInterval(() => {
+      teamApi.session().then(async ({ member: current }) => {
+        if (!active) return
+        setMember(current)
+        if (current.status === 'approved') {
+          const result = await teamApi.leads()
+          if (active) setLeads(result.items)
+        }
+      }).catch(() => {
+        if (active) setSessionError('Could not refresh your approval status. Please reload the page.')
+      })
+    }, 15_000)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+    }
+  }, [member])
+
   async function sendCode(event: FormEvent) {
     event.preventDefault()
     setError('')
     setMessage('')
-    if (identity.name.trim().length < 2) {
-      setError('Enter your full name.')
-      return
-    }
-    if (!indianPhone.test(identity.phone)) {
-      setError('Enter a valid 10-digit Indian mobile number.')
-      return
+    if (authMode === 'signup') {
+      if (identity.name.trim().length < 2) {
+        setError('Enter your full name.')
+        return
+      }
+      if (!indianPhone.test(identity.phone)) {
+        setError('Enter a valid 10-digit Indian mobile number.')
+        return
+      }
     }
     setBusy(true)
     try {
-      const result = await teamApi.requestOtp({ ...identity, name: identity.name.trim(), email: identity.email.trim().toLowerCase() })
+      const result = await teamApi.requestOtp({
+        mode: authMode,
+        email: identity.email.trim().toLowerCase(),
+        ...(authMode === 'signup' ? { name: identity.name.trim(), phone: identity.phone } : {}),
+      })
       setOtpRequested(true)
       setMessage(result.message)
     } catch (caught) {
@@ -106,8 +137,10 @@ export function TeamPortalPage() {
       setIdentity({ name: result.member.name, email: result.member.email, phone: result.member.phone.replace(/^\+91/, '') })
       setOtpRequested(false)
       setOtp('')
-      setMessage('Email verified. Your partner account is ready.')
-      await loadLeads()
+      setMessage(result.member.status === 'approved'
+        ? authMode === 'signup' ? 'Account created. Your partner account is ready.' : 'Signed in successfully.'
+        : authMode === 'signup' ? 'Account created. It is now waiting for admin approval.' : 'Signed in. Your account is waiting for admin approval.')
+      if (result.member.status === 'approved') await loadLeads()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not verify that code.')
     } finally {
@@ -160,6 +193,7 @@ export function TeamPortalPage() {
     try {
       const result = await teamApi.createLead(form)
       setMessage(`${result.message} Reference: ${result.lead.leadId}`)
+      setAccountTab('leads')
       setLead({ name: '', phone: '', email: '', loanType: 'Home Loan', loanAmount: '', city: '', notes: '' })
       setFiles([])
       await loadLeads()
@@ -170,42 +204,77 @@ export function TeamPortalPage() {
     }
   }
 
-  const activeStep = member ? (message.includes('Reference:') ? 4 : files.length ? 3 : 2) : otpRequested ? 1 : 0
-  const progressSteps = ['Join', 'Data Input', 'Overview', 'Confirm', 'Complete']
-
   return (
-    <section className="team-page" aria-labelledby="team-page-title">
+    <section className={`team-page${member ? ' team-page-account' : ' team-page-auth'}`} aria-labelledby="team-page-title">
       <div className="team-panel">
         <header className="team-panel-header">
           <div className="team-heading-row">
             <div>
-              <span className="team-eyebrow">DHANVIA PARTNER PORTAL</span>
-              <h1 id="team-page-title">Task Progress</h1>
-              <p>Join Dhanvia and share customer loan referrals.</p>
+              <h1 id="team-page-title">{member ? 'Partner dashboard' : 'Partner portal'}</h1>
+              <p>{member ? 'Manage your partner profile and customer referrals.' : 'Sign in or create your partner account.'}</p>
             </div>
-            {member && <button type="button" className="team-signout" onClick={() => void signOut()} disabled={busy}>Sign out</button>}
+            {member && member.status !== 'approved' && <button type="button" className="team-signout" onClick={() => void signOut()} disabled={busy}>Sign out</button>}
           </div>
-          <ol className="team-progress" aria-label="Join and referral steps">
-            {progressSteps.map((step, index) => (
-              <li key={step} className={index < activeStep ? 'is-done' : index === activeStep ? 'is-current' : ''} aria-current={index === activeStep ? 'step' : undefined}>
-                <span className="team-progress-marker">{index < activeStep ? '✓' : index + 1}</span>
-                <span className="team-progress-label">{step}</span>
-              </li>
-            ))}
-          </ol>
         </header>
 
         {sessionError && <p className="team-alert team-alert-error team-session-error" role="alert">{sessionError}</p>}
 
         {loadingSession ? (
           <div className="team-panel-body team-loading" role="status">Loading your workspace…</div>
-        ) : member ? (
-          <div className="team-panel-body">
-            <TeamTaskDetails />
-            <div className="team-section-heading">
-              <div><h2>Data Input</h2><p>Enter the customer’s loan details and attach supporting documents.</p></div>
-              <span className="team-member-contact">{member.email} · +91 {identity.phone}</span>
-            </div>
+        ) : member ? (member.status === 'approved' ? (
+          <div className="team-account-layout">
+            <aside className="team-account-sidebar" aria-label="Partner account">
+              <div className="team-profile-card">
+                <span className="team-profile-label">PARTNER PROFILE</span>
+                <strong>{member.name}</strong>
+                <span className="team-profile-role">Dhanvia partner</span>
+                <span className="team-profile-status"><i /> Approved account</span>
+                <div className="team-profile-details">
+                  <span>Email</span><strong>{member.email}</strong>
+                  <span>Mobile</span><strong>+91 {identity.phone}</strong>
+                </div>
+              </div>
+              <nav className="team-account-nav" aria-label="Partner dashboard">
+                <button type="button" className={accountTab === 'overview' ? 'is-active' : ''} aria-current={accountTab === 'overview' ? 'page' : undefined} onClick={() => setAccountTab('overview')}>Overview</button>
+                <button type="button" className={accountTab === 'submit' ? 'is-active' : ''} aria-current={accountTab === 'submit' ? 'page' : undefined} onClick={() => setAccountTab('submit')}>Submit a lead</button>
+                <button type="button" className={accountTab === 'leads' ? 'is-active' : ''} aria-current={accountTab === 'leads' ? 'page' : undefined} onClick={() => setAccountTab('leads')}>My leads <small>{leads.length}</small></button>
+              </nav>
+              <button type="button" className="team-account-logout" onClick={() => void signOut()} disabled={busy}>Sign out</button>
+            </aside>
+
+            <div className="team-account-main">
+              <div className="team-account-heading">
+                <div><span className="team-eyebrow">PARTNER WORKSPACE</span><h2>{accountTab === 'overview' ? 'Overview' : accountTab === 'submit' ? 'Submit a lead' : 'My leads'}</h2></div>
+                <span className="team-profile-status"><i /> Account active</span>
+              </div>
+              {message && <p className="team-alert team-alert-success team-dashboard-message" role="status">{message}</p>}
+              {error && accountTab !== 'submit' && <p className="team-alert team-alert-error team-dashboard-message" role="alert">{error}</p>}
+
+              {accountTab === 'overview' && (
+                <section className="team-dashboard-overview">
+                  <div className="team-welcome-card">
+                    <div><span>PARTNER ACCOUNT</span><h3>Welcome back, {member.name.split(/\s+/)[0]}</h3><p>Track your referrals and share a new customer lead with our team.</p></div>
+                  </div>
+                  <div className="team-dashboard-stats">
+                    <div><span>Total referrals</span><strong>{leads.length}</strong><small>Leads shared with Dhanvia</small></div>
+                    <div><span>In progress</span><strong>{leads.filter((item) => !['converted', 'completed', 'lost'].includes(item.status)).length}</strong><small>Being followed up</small></div>
+                    <div><span>Completed</span><strong>{leads.filter((item) => ['converted', 'completed'].includes(item.status)).length}</strong><small>Successfully completed</small></div>
+                  </div>
+                  <div className="team-dashboard-actions">
+                    <button type="button" onClick={() => setAccountTab('submit')}><strong>Submit a new referral</strong><small>Share a customer lead with the Dhanvia team.</small><span>Open referral form</span></button>
+                    <button type="button" onClick={() => setAccountTab('leads')}><strong>View your referrals</strong><small>Review the latest status of your submitted leads.</small><span>Open lead tracker</span></button>
+                  </div>
+                  <section className="team-dashboard-card team-recent-leads">
+                    <div className="team-dashboard-card-header"><div><h3>Recent referrals</h3><p>Your latest submitted customer leads</p></div><button type="button" onClick={() => setAccountTab('leads')}>View all</button></div>
+                    {leads.length === 0 ? <p className="team-empty">No referrals yet. Share your first lead to get started.</p> : (
+                      <ul className="team-lead-list">{leads.slice(0, 3).map((item) => <TeamLeadRow key={item._id} lead={item} />)}</ul>
+                    )}
+                  </section>
+                </section>
+              )}
+
+              <section className="team-dashboard-card" hidden={accountTab !== 'submit'}>
+                <div className="team-dashboard-card-header"><div><h3>Customer details</h3><p>Enter the customer’s loan requirement and any supporting documents.</p></div></div>
             <form className="team-lead-form" onSubmit={(event) => void submitLead(event)}>
               <label className="team-field"><span className="team-field-label">Customer name</span>
                 <input required minLength={2} maxLength={120} value={lead.name} onChange={(event) => setLead({ ...lead, name: event.target.value })} placeholder="Full name" autoComplete="name" />
@@ -233,7 +302,6 @@ export function TeamPortalPage() {
               </label>
               <label className="team-upload team-field-wide">
                 <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx" onChange={(event) => setFiles(Array.from(event.target.files ?? []).slice(0, 8))} />
-                <span className="team-upload-icon" aria-hidden="true">＋</span>
                 <span><strong>Add supporting documents</strong><small>PDF, image, Word or Excel · up to 8 files, 10 MB each</small></span>
               </label>
               {files.length > 0 && (
@@ -245,32 +313,61 @@ export function TeamPortalPage() {
               {message && <p className="team-alert team-alert-success team-field-wide" role="status">{message}</p>}
               <p className="team-form-note team-field-wide">Customer details are shared securely with the Dhanvia team.</p>
               <div className="team-form-actions team-field-wide">
-                <button className="team-submit" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Next Step'} <span aria-hidden="true">→</span></button>
-                <button className="team-end-task" type="button" onClick={endTask} disabled={busy}>End Task</button>
+                <button className="team-submit" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Submit lead'}</button>
               </div>
             </form>
+              </section>
 
-            <section className="team-referrals" aria-labelledby="team-referrals-title">
-              <div className="team-section-heading">
-                <div><h2 id="team-referrals-title">Your submitted leads</h2><p>Check the latest update on your referrals.</p></div>
-                <span className="team-lead-total">{leads.length}</span>
-              </div>
-              {loadingLeads ? <div className="team-list-loading">Loading your leads…</div> : leads.length === 0 ? (
-                <p className="team-empty">No referrals yet. Your submitted leads will appear here.</p>
-              ) : (
-                <ul className="team-lead-list">
-                  {leads.map((item) => <TeamLeadRow key={item._id} lead={item} />)}
-                </ul>
-              )}
-            </section>
+              <section className="team-dashboard-card" hidden={accountTab !== 'leads'}>
+                <div className="team-dashboard-card-header"><div><h3>Your referrals</h3><p>Follow the latest stage and status for each lead you submitted.</p></div><span className="team-lead-total">{leads.length} total</span></div>
+                {loadingLeads ? <div className="team-list-loading">Loading your leads…</div> : leads.length === 0 ? (
+                  <p className="team-empty">No referrals yet. Share a new lead to see it here.</p>
+                ) : (
+                  <ul className="team-lead-list">{leads.map((item) => <TeamLeadRow key={item._id} lead={item} />)}</ul>
+                )}
+              </section>
+            </div>
           </div>
         ) : (
-          <div className="team-panel-body">
-            <TeamTaskDetails />
-            <div className="team-section-heading">
+          <div className="team-account-layout">
+            <aside className="team-account-sidebar" aria-label="Partner profile">
+              <div className="team-profile-card">
+                <span className="team-profile-label">PARTNER PROFILE</span>
+                <strong>{member.name}</strong>
+                <span className="team-profile-role">Dhanvia partner</span>
+                <span className={`team-profile-status ${member.status === 'rejected' ? 'is-rejected' : 'is-pending'}`}><i /> {member.status === 'rejected' ? 'Not approved' : 'Approval pending'}</span>
+                <div className="team-profile-details">
+                  <span>Email</span><strong>{member.email}</strong>
+                  <span>Mobile</span><strong>+91 {identity.phone}</strong>
+                </div>
+              </div>
+            </aside>
+            <div className="team-account-main">
+              <div className="team-account-heading">
+                <div><span className="team-eyebrow">PARTNER WORKSPACE</span><h2>Account status</h2></div>
+                <span className={`team-profile-status ${member.status === 'rejected' ? 'is-rejected' : 'is-pending'}`}><i /> {member.status === 'rejected' ? 'Not approved' : 'Pending review'}</span>
+              </div>
+              <section className="team-dashboard-card team-approval-card">
+                <span className="team-eyebrow">APPLICATION STATUS</span>
+                <h3>{member.status === 'rejected' ? 'We could not approve this account' : 'Your application is under review'}</h3>
+                <p>{member.status === 'rejected'
+                  ? 'This account was not approved by the Dhanvia admin team. Please contact us if you need help.'
+                  : 'Your email is verified and your profile has been sent to the Dhanvia admin team. You can submit and track referrals as soon as your account is approved.'}</p>
+                {member.status === 'pending' && <span className="team-approval-refresh">We’ll update this page automatically when a decision is made.</span>}
+              </section>
+            </div>
+          </div>
+        )) : (
+          <div className="team-auth-layout">
+            <div className="team-auth-card">
+              <div className="team-section-heading">
               <div>
-                <h2>{otpRequested ? 'Confirm' : 'Join'}</h2>
-                <p>{otpRequested ? `Enter the 6-digit code sent to ${identity.email} to verify your email and create your partner account.` : 'Submit your Gmail address to receive a verification code. Your partner account is created after you verify it.'}</p>
+                <h2>{otpRequested ? 'Verify your email' : authMode === 'login' ? 'Sign in to your account' : 'Create a partner account'}</h2>
+                <p>{otpRequested
+                  ? `Enter the 6-digit code sent to ${identity.email}.`
+                  : authMode === 'login'
+                    ? 'Enter the Gmail address linked to your existing partner account. We’ll email you a one-time sign-in code.'
+                    : 'New to Dhanvia? Register with your name, Gmail and mobile number. You can submit referrals after admin approval.'}</p>
               </div>
             </div>
             {otpRequested ? (
@@ -280,69 +377,42 @@ export function TeamPortalPage() {
                 </label>
                 {error && <p className="team-alert team-alert-error team-field-wide" role="alert">{error}</p>}
                 <div className="team-form-actions team-field-wide">
-                  <button className="team-submit" type="submit" disabled={busy}>{busy ? 'Verifying…' : 'Verify & create account'} <span aria-hidden="true">→</span></button>
-                  <button className="team-end-task" type="button" onClick={endTask} disabled={busy}>End Task</button>
+                  <button className="team-submit" type="submit" disabled={busy}>{busy ? 'Verifying…' : authMode === 'signup' ? 'Verify & create account' : 'Verify & sign in'}</button>
+                  <button className="team-end-task" type="button" onClick={endTask} disabled={busy}>Start over</button>
                 </div>
               </form>
             ) : (
-              <form className="team-login-form" onSubmit={(event) => void sendCode(event)}>
-                <label className="team-field"><span className="team-field-label">Full name</span>
-                  <input required minLength={2} maxLength={120} autoComplete="name" value={identity.name} onChange={(event) => setIdentity({ ...identity, name: event.target.value })} placeholder="Your name" />
-                </label>
+              <>
+                <div className="team-auth-switch" role="group" aria-label="Partner account options">
+                  <button type="button" className={authMode === 'login' ? 'is-selected' : ''} aria-pressed={authMode === 'login'} onClick={() => { setAuthMode('login'); setError(''); setMessage('') }}>Sign in</button>
+                  <button type="button" className={authMode === 'signup' ? 'is-selected' : ''} aria-pressed={authMode === 'signup'} onClick={() => { setAuthMode('signup'); setError(''); setMessage('') }}>Create account</button>
+                </div>
+                <form className="team-login-form" onSubmit={(event) => void sendCode(event)}>
+                {authMode === 'signup' && (
+                  <label className="team-field"><span className="team-field-label">Full name</span>
+                    <input required minLength={2} maxLength={120} autoComplete="name" value={identity.name} onChange={(event) => setIdentity({ ...identity, name: event.target.value })} placeholder="Your name" />
+                  </label>
+                )}
                 <label className="team-field"><span className="team-field-label">Gmail address</span>
                   <input required type="email" autoComplete="email" value={identity.email} onChange={(event) => setIdentity({ ...identity, email: event.target.value })} placeholder="you@gmail.com" />
                 </label>
-                <label className="team-field"><span className="team-field-label">Mobile number</span>
-                  <div className="team-phone-input"><span>+91</span><input required inputMode="numeric" pattern="[6-9][0-9]{9}" maxLength={10} autoComplete="tel-national" value={identity.phone} onChange={(event) => setIdentity({ ...identity, phone: event.target.value.replace(/\D/g, '').slice(0, 10) })} placeholder="10-digit number" /></div>
-                </label>
+                {authMode === 'signup' && (
+                  <label className="team-field"><span className="team-field-label">Mobile number</span>
+                    <div className="team-phone-input"><span>+91</span><input required inputMode="numeric" pattern="[6-9][0-9]{9}" maxLength={10} autoComplete="tel-national" value={identity.phone} onChange={(event) => setIdentity({ ...identity, phone: event.target.value.replace(/\D/g, '').slice(0, 10) })} placeholder="10-digit number" /></div>
+                  </label>
+                )}
                 {error && <p className="team-alert team-alert-error team-field-wide" role="alert">{error}</p>}
                 {message && <p className="team-alert team-alert-success team-field-wide" role="status">{message}</p>}
-                <p className="team-form-note team-field-wide">We’ll email a 6-digit code to your Gmail. No password needed.</p>
+                <p className="team-form-note team-field-wide">{authMode === 'signup' ? 'After email verification, your account will be sent to Dhanvia admins for approval.' : 'We’ll email a one-time 6-digit code to your Gmail. No password needed.'}</p>
                 <div className="team-form-actions team-field-wide">
-                  <button className="team-submit" type="submit" disabled={busy}>{busy ? 'Sending…' : 'Send verification code'} <span aria-hidden="true">→</span></button>
-                  <button className="team-end-task" type="button" onClick={endTask} disabled={busy}>End Task</button>
+                  <button className="team-submit" type="submit" disabled={busy}>{busy ? 'Sending…' : authMode === 'signup' ? 'Create account with OTP' : 'Send sign-in code'}</button>
                 </div>
-              </form>
+                </form>
+              </>
             )}
+            </div>
           </div>
         )}
-      </div>
-    </section>
-  )
-}
-
-function TeamTaskDetails() {
-  return (
-    <section className="team-task-details" aria-labelledby="team-task-details-title">
-      <h2 id="team-task-details-title">Task Details</h2>
-      <p className="team-task-intro">Complete each step to join the team and share home loan or personal loan referrals.</p>
-      <div className="team-detail-list">
-        <div className="team-detail-row">
-          <span className="team-detail-icon team-detail-icon-orange" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none">
-              <path d="M14.4 4.2c2.1-.9 4.3-.9 5.4-.8.1 1.1.1 3.3-.8 5.4-.8 1.8-3.1 4.5-6.1 6.2l-4.7-4.7c1.7-3 4.4-5.3 6.2-6.1Z" />
-              <path d="m8.2 10.1-3.5.5-1.6 2.8 5.2.4m5.2 2.4-.5 3.5-2.8 1.6-.4-5.2" />
-              <circle cx="15.3" cy="8" r="1.5" />
-              <path d="M6.5 16.3c-.9.4-1.7 1.5-1.8 2.9 1.4-.1 2.5-.9 2.9-1.8" />
-            </svg>
-          </span>
-          <div>
-            <h3>Detail Headline One</h3>
-            <p>Join with your name, Gmail address and mobile number. We’ll send a one-time email code.</p>
-          </div>
-        </div>
-        <div className="team-detail-row">
-          <span className="team-detail-icon team-detail-icon-coral" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none">
-              <path d="M8 4h9a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" />
-              <path d="M4 8v11a2 2 0 0 0 2 2h9M10 9h5m-5 4h5m-5 4h3" />
-            </svg>
-          </span>
-          <div>
-            <h3>Detail Headline Two</h3>
-            <p>Add a home or personal loan lead, attach documents and follow its progress.</p>
-          </div>
-        </div>
       </div>
     </section>
   )
@@ -351,9 +421,8 @@ function TeamTaskDetails() {
 function TeamLeadRow({ lead }: { lead: TeamLead }) {
   return (
     <li className="team-lead-row">
-      <span className={`team-lead-icon team-stage-icon-${lead.stage}`} aria-hidden="true">{lead.stage === 'documents' ? '▤' : lead.stage === 'processing' ? '↗' : '✓'}</span>
       <div className="team-lead-info"><strong>{lead.name}</strong><span>{lead.leadId} · {lead.service}</span><small>{formatDate(lead.createdAt)}{lead.documentCount ? ` · ${lead.documentCount} document${lead.documentCount === 1 ? '' : 's'}` : ''}</small></div>
-      <span className={`team-stage-pill team-stage-${lead.stage}`}>{stageLabel(lead.stage)}</span>
+      <span className={`team-stage-pill team-stage-${lead.stage}`}>{stageLabel(lead.stage)} · {stageLabel(lead.status)}</span>
     </li>
   )
 }

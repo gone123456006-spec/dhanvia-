@@ -1,6 +1,6 @@
-import { useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useConfirm, useSession, useToast } from '../context/contexts'
-import { api, ApiError, downloadFile } from '../lib/api'
+import { api, ApiError, downloadFile, fetchFile } from '../lib/api'
 import { channelLabels, paymentMethodLabels, processingStatusMeta } from '../lib/constants'
 import { formatCurrency, formatDate, formatDateTime, formatDuration, fromLocalInput, humanize, toLocalInput } from '../lib/format'
 import { useQuery } from '../lib/hooks'
@@ -9,7 +9,7 @@ import { ActivityTimeline } from './ActivityTimeline'
 import { DocumentStatusBadge, InterestBadge, OutcomeBadge, PaymentStatusBadge, ProcessingStatusBadge } from './badges'
 import { Icon } from './Icon'
 import { TaskFormModal, TaskRow } from './Tasks'
-import { Badge, Button, Card, EmptyState, ErrorState, Field, Input, Pagination, ProgressBar, Select, Skeleton, Textarea } from './ui'
+import { Badge, Button, Card, EmptyState, ErrorState, Field, Input, Modal, Pagination, ProgressBar, Select, Skeleton, Textarea } from './ui'
 
 interface TabProps {
   leadId: string
@@ -146,6 +146,13 @@ function DocumentRow({ document, onChanged }: { document: LeadDocument; onChange
   const confirm = useConfirm()
   const fileInput = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
+  const [preview, setPreview] = useState<{ url: string; contentType: string; filename: string } | null>(null)
+  const [previewing, setPreviewing] = useState(false)
+  const canPreview = document.file?.contentType === 'application/pdf' || document.file?.contentType.startsWith('image/')
+
+  useEffect(() => () => {
+    if (preview) URL.revokeObjectURL(preview.url)
+  }, [preview])
 
   async function run(action: () => Promise<unknown>, message: string) {
     setBusy(true)
@@ -172,40 +179,64 @@ function DocumentRow({ document, onChanged }: { document: LeadDocument; onChange
     if (reason !== false) await run(() => api.patch(`/admin/documents/${document._id}`, { status: 'rejected', notes: reason }), 'Document rejected')
   }
 
+  async function previewFile() {
+    if (!document.file) return
+    setPreviewing(true)
+    try {
+      const blob = await fetchFile(`/admin/documents/${document._id}/file`)
+      const url = URL.createObjectURL(new Blob([blob], { type: document.file.contentType }))
+      setPreview({ url, contentType: document.file.contentType, filename: document.file.filename })
+    } catch (caught) {
+      toast.error(caught)
+    } finally {
+      setPreviewing(false)
+    }
+  }
+
   return (
-    <li className="crm-doc-row">
-      <div className="crm-doc-main">
-        <div className="crm-task-title">
-          <strong>{document.name}</strong>
-          <DocumentStatusBadge status={document.status} />
-          {!document.required && <Badge>Optional</Badge>}
+    <>
+      <li className="crm-doc-row">
+        <div className="crm-doc-main">
+          <div className="crm-task-title">
+            <strong>{document.name}</strong>
+            <DocumentStatusBadge status={document.status} />
+            {!document.required && <Badge>Optional</Badge>}
+          </div>
+          <div className="crm-task-meta">
+            {document.file ? (
+              <>
+                <button type="button" className="crm-link" onClick={() => void downloadFile(`/admin/documents/${document._id}/file`, document.file!.filename).catch(toast.error)}>
+                  Download {document.file.filename} ({formatBytes(document.file.size)})
+                </button>
+                {canPreview && <Button size="sm" variant="ghost" loading={previewing} onClick={() => void previewFile()}>Preview</Button>}
+              </>
+            ) : <span className="crm-muted">No file uploaded</span>}
+            {document.file?.uploadedAt && <span className="crm-muted">Uploaded {formatDateTime(document.file.uploadedAt)}{document.file.uploadedBy ? ` by ${document.file.uploadedBy.name}` : ''}</span>}
+          </div>
+          {document.notes && <p className="crm-task-note">{document.notes}</p>}
         </div>
-        <div className="crm-task-meta">
-          {document.file ? (
-            <button type="button" className="crm-link" onClick={() => void downloadFile(`/admin/documents/${document._id}/file`, document.file!.filename).catch(toast.error)}>
-              Download {document.file.filename} ({formatBytes(document.file.size)})
-            </button>
-          ) : <span className="crm-muted">No file uploaded</span>}
-          {document.file?.uploadedAt && <span className="crm-muted">Uploaded {formatDateTime(document.file.uploadedAt)}{document.file.uploadedBy ? ` by ${document.file.uploadedBy.name}` : ''}</span>}
+        <div className="crm-task-actions">
+          <input ref={fileInput} type="file" hidden accept={acceptedFiles} onChange={(event) => {
+            const file = event.target.files?.[0]
+            event.target.value = ''
+            if (file) void upload(file)
+          }} />
+          <Button size="sm" icon="upload" disabled={busy} onClick={() => fileInput.current?.click()}>{document.file ? 'Replace' : 'Upload'}</Button>
+          {(document.status === 'required' || document.status === 'rejected') && (
+            <Button size="sm" disabled={busy} onClick={() => void run(() => api.patch(`/admin/documents/${document._id}`, { status: 'received' }), 'Marked received')}>Mark received</Button>
+          )}
+          {document.status === 'received' && (
+            <Button size="sm" variant="success" icon="check" disabled={busy} onClick={() => void run(() => api.patch(`/admin/documents/${document._id}`, { status: 'verified' }), 'Document verified')}>Verify</Button>
+          )}
+          {document.status !== 'required' && document.status !== 'rejected' && <Button size="sm" variant="ghost" disabled={busy} onClick={() => void reject()}>Reject</Button>}
         </div>
-        {document.notes && <p className="crm-task-note">{document.notes}</p>}
-      </div>
-      <div className="crm-task-actions">
-        <input ref={fileInput} type="file" hidden accept={acceptedFiles} onChange={(event) => {
-          const file = event.target.files?.[0]
-          event.target.value = ''
-          if (file) void upload(file)
-        }} />
-        <Button size="sm" icon="upload" disabled={busy} onClick={() => fileInput.current?.click()}>{document.file ? 'Replace' : 'Upload'}</Button>
-        {(document.status === 'required' || document.status === 'rejected') && (
-          <Button size="sm" disabled={busy} onClick={() => void run(() => api.patch(`/admin/documents/${document._id}`, { status: 'received' }), 'Marked received')}>Mark received</Button>
-        )}
-        {document.status === 'received' && (
-          <Button size="sm" variant="success" icon="check" disabled={busy} onClick={() => void run(() => api.patch(`/admin/documents/${document._id}`, { status: 'verified' }), 'Document verified')}>Verify</Button>
-        )}
-        {document.status !== 'required' && document.status !== 'rejected' && <Button size="sm" variant="ghost" disabled={busy} onClick={() => void reject()}>Reject</Button>}
-      </div>
-    </li>
+      </li>
+      <Modal open={Boolean(preview)} onClose={() => setPreview(null)} title={preview?.filename ?? 'Document preview'} size="lg">
+        {preview?.contentType === 'application/pdf'
+          ? <iframe className="crm-doc-preview-frame" title={preview.filename} src={preview.url} />
+          : preview && <img className="crm-doc-preview-image" src={preview.url} alt={preview.filename} />}
+      </Modal>
+    </>
   )
 }
 
