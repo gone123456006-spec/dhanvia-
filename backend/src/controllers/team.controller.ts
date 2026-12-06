@@ -173,7 +173,7 @@ export async function requestTeamOtp(request: Request, response: Response): Prom
     host: env.brevoSmtpHost,
     port: env.brevoSmtpPort,
     secure: env.brevoSmtpPort === 465,
-    requireTLS: env.brevoSmtpPort === 587,
+    requireTLS: env.brevoSmtpPort === 587 || env.brevoSmtpPort === 2525,
     auth: { user: env.brevoSmtpLogin, pass: env.brevoSmtpKey },
     connectionTimeout: 10_000,
     greetingTimeout: 10_000,
