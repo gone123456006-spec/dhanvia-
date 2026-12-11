@@ -14,6 +14,7 @@ import { LeadProfilePage } from './pages/LeadProfilePage'
 import { LeadsPage } from './pages/LeadsPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotificationsPage } from './pages/NotificationsPage'
+import { PartnerTrainingPage } from './pages/PartnerTrainingPage'
 import { PipelinePage } from './pages/PipelinePage'
 import { ReportsPage } from './pages/ReportsPage'
 import { RolesPage } from './pages/RolesPage'
@@ -35,6 +36,8 @@ const routes: Array<{ path: string; render: (params: Record<string, string>) => 
   { path: '/admin/tasks', render: () => <TasksPage /> },
   { path: '/admin/customers', render: () => <CustomersPage />, requires: 'viewCustomers' },
   { path: '/admin/team', render: () => <TeamPage />, requires: 'viewTeam' },
+  { path: '/admin/partners', render: () => <TeamPage section="partners" />, requires: 'isSuperAdmin' },
+  { path: '/admin/partner-training', render: () => <PartnerTrainingPage />, requires: 'isSuperAdmin' },
   { path: '/admin/roles', render: () => <RolesPage />, requires: 'isSuperAdmin' },
   { path: '/admin/activity', render: () => <ActivityLogPage />, requires: 'viewActivityLog' },
   { path: '/admin/reports', render: () => <ReportsPage />, requires: 'viewReports' },

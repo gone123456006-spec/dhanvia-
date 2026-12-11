@@ -9,7 +9,18 @@ import { effectivePermissions, permissionGroups, permissionLabels } from '../lib
 import { defaultRange, formatCurrency, formatDate, formatDuration, formatNumber, formatPercent, formatRelative } from '../lib/format'
 import { useQuery } from '../lib/hooks'
 import { navigate } from '../lib/router'
-import type { CustomRole, Paged, PermissionKey, Role, TeamPartnerApplication, TeamPartnerReferral, User } from '../lib/types'
+import type {
+  CustomRole,
+  Paged,
+  PermissionKey,
+  Role,
+  TeamPartnerApplication,
+  TeamPartnerCommission,
+  TeamPartnerCommissionData,
+  TeamPartnerReferral,
+  TeamPartnerTrackingStatus,
+  User,
+} from '../lib/types'
 import { AccessSummary } from './RolesPage'
 
 interface PerformanceRow {
@@ -36,15 +47,30 @@ interface PerformanceRow {
   overdueTasks: number
 }
 
-export function TeamPage() {
+const partnerTrackingLabels: Record<TeamPartnerTrackingStatus, string> = {
+  verification_pending: 'Verification & Eligibility Checking',
+  verification_confirmed: 'Verification Confirmed',
+  loan_processing: 'Loan in Process',
+  loan_disbursed: 'Loan Successfully Disbursed',
+  commission_earned: 'Commission Earned',
+}
+
+const editablePartnerTrackingStatuses: TeamPartnerTrackingStatus[] = [
+  'verification_pending',
+  'verification_confirmed',
+  'loan_processing',
+]
+
+export function TeamPage({ section = 'team' }: { section?: 'team' | 'partners' }) {
+  const isPartnerSection = section === 'partners'
   const { meta } = useSession()
   const toast = useToast()
   const confirm = useConfirm()
   const isSuperAdmin = meta.capabilities.isSuperAdmin
   const [range, setRange] = useState(defaultRange)
-  const performance = useQuery(`team:${range.from}:${range.to}`, () => api.get<{ rows: PerformanceRow[] }>(`/admin/team/performance${qs(range)}`), { pollMs: 120_000 })
-  const users = useQuery('users', () => api.get<{ items: User[] }>('/admin/users'), { enabled: isSuperAdmin })
-  const partners = useQuery('team-partners', () => api.get<{ items: TeamPartnerApplication[] }>('/admin/team-partners'), { enabled: isSuperAdmin })
+  const performance = useQuery(`team:${range.from}:${range.to}`, () => api.get<{ rows: PerformanceRow[] }>(`/admin/team/performance${qs(range)}`), { pollMs: 120_000, enabled: !isPartnerSection })
+  const users = useQuery('users', () => api.get<{ items: User[] }>('/admin/users'), { enabled: isSuperAdmin && !isPartnerSection })
+  const partners = useQuery('team-partners', () => api.get<{ items: TeamPartnerApplication[] }>('/admin/team-partners'), { enabled: isSuperAdmin && isPartnerSection })
   const [editing, setEditing] = useState<User | 'new' | null>(null)
   const [selectedPartner, setSelectedPartner] = useState<TeamPartnerApplication | null>(null)
 
@@ -91,20 +117,24 @@ export function TeamPage() {
   return (
     <>
       <PageHeader
-        title="Team"
-        description="Employee performance, partner accounts, referral leads and approval status."
-        actions={<DateRange value={range} onChange={setRange} />}
+        title={isPartnerSection ? 'Partner management' : 'Team'}
+        description={isPartnerSection
+          ? 'Manage partner accounts, lead progress, commissions and payouts.'
+          : 'Employee performance and access management.'}
+        actions={!isPartnerSection ? <DateRange value={range} onChange={setRange} /> : undefined}
       />
 
-      <div className="crm-mini-stats">
-        <div><span>Calls</span><strong>{formatNumber(totals.calls)}</strong></div>
-        <div><span>Connected</span><strong>{formatNumber(totals.connected)}</strong></div>
-        <div><span>Conversions</span><strong>{formatNumber(totals.conversions)}</strong></div>
-        <div><span>Revenue collected</span><strong className="crm-text-green">{formatCurrency(totals.revenue)}</strong></div>
-        <div><span>Overdue tasks</span><strong className={totals.overdue ? 'crm-text-red' : ''}>{formatNumber(totals.overdue)}</strong></div>
-      </div>
+      {!isPartnerSection && (
+        <div className="crm-mini-stats">
+          <div><span>Calls</span><strong>{formatNumber(totals.calls)}</strong></div>
+          <div><span>Connected</span><strong>{formatNumber(totals.connected)}</strong></div>
+          <div><span>Conversions</span><strong>{formatNumber(totals.conversions)}</strong></div>
+          <div><span>Revenue collected</span><strong className="crm-text-green">{formatCurrency(totals.revenue)}</strong></div>
+          <div><span>Overdue tasks</span><strong className={totals.overdue ? 'crm-text-red' : ''}>{formatNumber(totals.overdue)}</strong></div>
+        </div>
+      )}
 
-      <Card title="Performance" padded={false}>
+      {!isPartnerSection && <Card title="Performance" padded={false}>
         {performance.error && !performance.data ? <ErrorState error={performance.error} onRetry={() => void performance.reload()} /> : !performance.data ? <Skeleton rows={5} /> : rows.length === 0 ? (
           <EmptyState icon="team" title="No active employees" />
         ) : (
@@ -151,9 +181,9 @@ export function TeamPage() {
             </table>
           </div>
         )}
-      </Card>
+      </Card>}
 
-      {isSuperAdmin && (
+      {isPartnerSection && isSuperAdmin && (
         <Card title="Partner applications" padded={false}>
           {partners.error && !partners.data ? <ErrorState error={partners.error} onRetry={() => void partners.reload()} /> : !partners.data ? <Skeleton rows={4} /> : partners.data.items.length === 0 ? (
             <EmptyState icon="team" title="No partner accounts yet" />
@@ -190,8 +220,8 @@ export function TeamPage() {
         </Card>
       )}
 
-      {isSuperAdmin && (
-        <Card title="Partner directory · accounts, referrals and lead details" padded={false}>
+      {isPartnerSection && isSuperAdmin && (
+        <Card title="Partner directory · accounts, lead processing and commissions" padded={false}>
           {partners.error && !partners.data ? <ErrorState error={partners.error} onRetry={() => void partners.reload()} /> : !partners.data ? <Skeleton rows={4} /> : partners.data.items.length === 0 ? (
             <EmptyState title="No partner accounts yet" description="New accounts from the partner portal will appear here." />
           ) : (
@@ -210,7 +240,7 @@ export function TeamPage() {
                           : <Badge tone="amber" dot>Waiting approval</Badge>}</td>
                       <td>{formatNumber(partner.leadCount)}</td>
                       <td>{formatRelative(partner.createdAt)}</td>
-                      <td><Button size="sm" variant="ghost" onClick={() => setSelectedPartner(partner)}>View details</Button></td>
+                      <td><Button size="sm" variant="ghost" onClick={() => setSelectedPartner(partner)}>Manage referrals</Button></td>
                     </tr>
                   ))}
                 </tbody>
@@ -220,9 +250,9 @@ export function TeamPage() {
         </Card>
       )}
 
-      {selectedPartner && <PartnerDetailsDrawer partner={selectedPartner} onClose={() => setSelectedPartner(null)} />}
+      {isPartnerSection && selectedPartner && <PartnerDetailsDrawer partner={selectedPartner} onClose={() => setSelectedPartner(null)} />}
 
-      {isSuperAdmin && (
+      {!isPartnerSection && isSuperAdmin && (
         <Card title="Employees" actions={<Button variant="primary" size="sm" icon="plus" onClick={() => setEditing('new')}>Add employee</Button>} padded={false}>
           {users.error && !users.data ? <ErrorState error={users.error} onRetry={() => void users.reload()} /> : !users.data ? <Skeleton rows={4} /> : (
             <div className="crm-table-wrap">
@@ -273,14 +303,155 @@ export function TeamPage() {
 }
 
 function PartnerDetailsDrawer({ partner, onClose }: { partner: TeamPartnerApplication; onClose: () => void }) {
+  const toast = useToast()
+  const confirm = useConfirm()
   const [page, setPage] = useState(1)
+  const [disbursedAmounts, setDisbursedAmounts] = useState<Record<string, string>>({})
+  const [trackingStatuses, setTrackingStatuses] = useState<Record<string, TeamPartnerTrackingStatus>>({})
+  const [trackingRemarks, setTrackingRemarks] = useState<Record<string, string>>({})
+  const [paymentReferences, setPaymentReferences] = useState<Record<string, string>>({})
+  const [messageSubject, setMessageSubject] = useState('')
+  const [partnerMessage, setPartnerMessage] = useState('')
+  const [savingAction, setSavingAction] = useState('')
   const leads = useQuery(
     `partner-leads:${partner.id}:${page}`,
     () => api.get<Paged<TeamPartnerReferral>>(`/admin/team-partners/${partner.id}/leads?page=${page}&limit=25`),
   )
+  const commissionData = useQuery(
+    `partner-commissions:${partner.id}`,
+    () => api.get<TeamPartnerCommissionData>(`/admin/team-partners/${partner.id}/commissions`),
+  )
+  const commissionsByLeadId = new Map(
+    (commissionData.data?.commissions ?? [])
+      .filter((commission) => commission.lead)
+      .map((commission) => [commission.lead!._id, commission]),
+  )
+
+  async function verifyCommission(lead: TeamPartnerReferral, current?: TeamPartnerCommission) {
+    const disbursedAmount = Number(disbursedAmounts[lead._id] ?? current?.disbursedAmount ?? '')
+    if (!Number.isFinite(disbursedAmount) || disbursedAmount <= 0) {
+      toast.error('Enter the actual amount disbursed before verifying.')
+      return
+    }
+    setSavingAction(`verify:${lead._id}`)
+    try {
+      await api.post(`/admin/team-partners/${partner.id}/leads/${lead._id}/commission`, {
+        disbursedAmount,
+        ...(trackingRemarks[lead._id]?.trim() ? { remark: trackingRemarks[lead._id].trim() } : {}),
+      })
+      toast.success(`Loan disbursed and commission earned: ${formatCurrency(disbursedAmount * 0.03)} pending admin approval.`)
+      setTrackingStatuses({ ...trackingStatuses, [lead._id]: 'commission_earned' })
+      setTrackingRemarks({ ...trackingRemarks, [lead._id]: '' })
+      await Promise.all([leads.reload({ silent: true }), commissionData.reload({ silent: true })])
+    } catch (caught) {
+      toast.error(caught)
+      await Promise.all([leads.reload({ silent: true }), commissionData.reload({ silent: true })])
+    } finally {
+      setSavingAction('')
+    }
+  }
+
+  async function updatePartnerLeadTracking(lead: TeamPartnerReferral) {
+    const status = trackingStatuses[lead._id] ?? lead.tracking?.status ?? 'verification_pending'
+    const remark = trackingRemarks[lead._id]?.trim() ?? ''
+    if ((status === 'loan_disbursed' || status === 'commission_earned') && !remark) {
+      toast.error('Add a partner-visible remark for this update.')
+      return
+    }
+    setSavingAction(`tracking:${lead._id}`)
+    try {
+      await api.patch(`/admin/team-partners/${partner.id}/leads/${lead._id}/tracking`, { status, remark })
+      toast.success('Partner lead progress updated and notification sent.')
+      setTrackingStatuses({ ...trackingStatuses, [lead._id]: status })
+      setTrackingRemarks({ ...trackingRemarks, [lead._id]: '' })
+      await leads.reload({ silent: true })
+    } catch (caught) {
+      toast.error(caught)
+      const nextStatuses = { ...trackingStatuses }
+      delete nextStatuses[lead._id]
+      setTrackingStatuses(nextStatuses)
+      await leads.reload({ silent: true })
+    } finally {
+      setSavingAction('')
+    }
+  }
+
+  async function recordPayout(commission: TeamPartnerCommission) {
+    const paymentReference = paymentReferences[commission.id]?.trim()
+    if (!paymentReference) {
+      toast.error('Enter the bank transfer reference.')
+      return
+    }
+    setSavingAction(`payout:${commission.id}`)
+    try {
+      await api.post(`/admin/team-partners/${partner.id}/commissions/${commission.id}/payout`, { paymentReference })
+      toast.success('Payout recorded and partner notified.')
+      await commissionData.reload({ silent: true })
+    } catch (caught) {
+      toast.error(caught)
+      await commissionData.reload({ silent: true })
+    } finally {
+      setSavingAction('')
+    }
+  }
+
+  async function approveCommission(commission: TeamPartnerCommission) {
+    setSavingAction(`approve:${commission.id}`)
+    try {
+      await api.post(`/admin/team-partners/${partner.id}/commissions/${commission.id}/approve`, {})
+      toast.success('Commission approved and partner notified.')
+      await commissionData.reload({ silent: true })
+    } catch (caught) {
+      toast.error(caught)
+      await commissionData.reload({ silent: true })
+    } finally {
+      setSavingAction('')
+    }
+  }
+
+  async function rejectCommission(commission: TeamPartnerCommission) {
+    const reason = await confirm({
+      title: 'Reject commission',
+      message: `Reject the ${formatCurrency(commission.commissionAmount)} commission for ${commission.lead?.name ?? 'this referral'}? The partner will be emailed.`,
+      confirmLabel: 'Reject commission',
+      tone: 'danger',
+      input: { label: 'Reason (required)', placeholder: 'Explain why this commission is rejected' },
+    })
+    if (reason === false) return
+    if (typeof reason !== 'string' || reason.trim().length < 3) {
+      toast.error('Enter a rejection reason of at least 3 characters.')
+      return
+    }
+    setSavingAction(`reject:${commission.id}`)
+    try {
+      await api.post(`/admin/team-partners/${partner.id}/commissions/${commission.id}/reject`, { reason: reason.trim() })
+      toast.success('Commission rejected and partner notified.')
+      await commissionData.reload({ silent: true })
+    } catch (caught) {
+      toast.error(caught)
+      await commissionData.reload({ silent: true })
+    } finally {
+      setSavingAction('')
+    }
+  }
+
+  async function sendPartnerMessage(event: FormEvent) {
+    event.preventDefault()
+    setSavingAction('message')
+    try {
+      await api.post(`/admin/team-partners/${partner.id}/messages`, { subject: messageSubject, message: partnerMessage })
+      toast.success('Email sent to the partner.')
+      setMessageSubject('')
+      setPartnerMessage('')
+    } catch (caught) {
+      toast.error(caught)
+    } finally {
+      setSavingAction('')
+    }
+  }
 
   return (
-    <Drawer open onClose={onClose} title={partner.name} subtitle="Partner account and submitted referrals">
+    <Drawer open onClose={onClose} title={partner.name} subtitle="Update five-step lead progress, verify disbursements, approve commissions and record payouts" className="crm-drawer-fullscreen" overlayClassName="crm-drawer-with-sidebar">
       <div className="crm-stack">
         <Card title="Partner details">
           <dl className="crm-dl">
@@ -292,6 +463,64 @@ function PartnerDetailsDrawer({ partner, onClose }: { partner: TeamPartnerApplic
             {partner.rejectionReason && <div><dt>Rejection reason</dt><dd>{partner.rejectionReason}</dd></div>}
           </dl>
         </Card>
+        <Card title="Partner commissions">
+          {commissionData.error && !commissionData.data ? <ErrorState error={commissionData.error} onRetry={() => void commissionData.reload()} /> : !commissionData.data ? <Skeleton rows={3} /> : (
+            <>
+              <div className="crm-mini-stats">
+                <div><span>Total earnings</span><strong>{formatCurrency(commissionData.data.commissions.filter((item) => item.status !== 'rejected').reduce((sum, item) => sum + item.commissionAmount, 0))}</strong></div>
+                <div><span>Pending review</span><strong>{formatCurrency(commissionData.data.commissions.filter((item) => item.status === 'pending_approval').reduce((sum, item) => sum + item.commissionAmount, 0))}</strong></div>
+                <div><span>Approved</span><strong>{formatCurrency(commissionData.data.commissions.filter((item) => item.status === 'awaiting_bank_details' || item.status === 'ready_for_payout').reduce((sum, item) => sum + item.commissionAmount, 0))}</strong></div>
+                <div><span>Paid</span><strong>{formatCurrency(commissionData.data.commissions.filter((item) => item.status === 'paid').reduce((sum, item) => sum + item.commissionAmount, 0))}</strong></div>
+              </div>
+              <h3 className="crm-subheading">Partner bank details</h3>
+              {commissionData.data.payoutDetails ? (
+                <dl className="crm-dl">
+                  <div><dt>Beneficiary</dt><dd>{commissionData.data.payoutDetails.beneficiaryName}</dd></div>
+                  <div><dt>Account</dt><dd>{commissionData.data.payoutDetails.accountNumber}</dd></div>
+                  <div><dt>Bank / IFSC</dt><dd>{commissionData.data.payoutDetails.bankName} · {commissionData.data.payoutDetails.ifsc}</dd></div>
+                  <div><dt>Account type</dt><dd>{commissionData.data.payoutDetails.accountType}</dd></div>
+                  {commissionData.data.payoutDetails.branch && <div><dt>Branch</dt><dd>{commissionData.data.payoutDetails.branch}</dd></div>}
+                  {commissionData.data.payoutDetails.upiId && <div><dt>UPI ID</dt><dd>{commissionData.data.payoutDetails.upiId}</dd></div>}
+                </dl>
+              ) : <p className="crm-muted">The partner has not submitted payment details.</p>}
+              <h3 className="crm-subheading">Recorded commissions</h3>
+              {commissionData.data.commissions.length === 0 ? <p className="crm-muted">No commission records yet. Mark a partner lead completed, then verify its actual disbursed amount below.</p> : (
+                <div className="crm-stack">
+                  {commissionData.data.commissions.map((commission) => (
+                    <div className="crm-commission-row" key={commission.id}>
+                      <div className="crm-commission-heading">
+                        <strong>{commission.lead?.leadId ?? 'Partner lead'} · {commission.lead?.name ?? 'Customer'}</strong>
+                        <Badge tone={commission.status === 'paid' ? 'green' : commission.status === 'ready_for_payout' ? 'blue' : commission.status === 'rejected' ? 'red' : 'amber'}>
+                          {commission.status === 'paid' ? 'Paid' : commission.status === 'rejected' ? 'Rejected' : commission.status === 'pending_approval' ? 'Pending review' : commission.status === 'ready_for_payout' ? 'Approved · ready for payout' : 'Approved · awaiting bank details'}
+                        </Badge>
+                      </div>
+                      <p>Disbursed {formatCurrency(commission.disbursedAmount)} · {commission.commissionRate}% commission · <strong>{formatCurrency(commission.commissionAmount)}</strong></p>
+                      {commission.rejectionReason && <small>Rejection reason: {commission.rejectionReason}</small>}
+                      {commission.status === 'pending_approval' && (
+                        <div className="crm-inline-form">
+                          <Button size="sm" variant="primary" loading={savingAction === `approve:${commission.id}`} onClick={() => void approveCommission(commission)}>Approve commission</Button>
+                          <Button size="sm" variant="danger" loading={savingAction === `reject:${commission.id}`} onClick={() => void rejectCommission(commission)}>Reject commission</Button>
+                        </div>
+                      )}
+                      {commission.status === 'ready_for_payout' && (
+                        <div className="crm-inline-form">
+                          <Input
+                            aria-label={`Payment reference for ${commission.lead?.leadId ?? 'commission'}`}
+                            placeholder="Bank transfer reference"
+                            value={paymentReferences[commission.id] ?? ''}
+                            onChange={(event) => setPaymentReferences({ ...paymentReferences, [commission.id]: event.target.value })}
+                          />
+                          <Button size="sm" variant="primary" loading={savingAction === `payout:${commission.id}`} onClick={() => void recordPayout(commission)}>Record paid</Button>
+                        </div>
+                      )}
+                      {commission.status === 'paid' && <small>Paid {commission.paidAt ? formatDate(commission.paidAt) : ''} · Ref: {commission.paymentReference}</small>}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </Card>
         <Card title={`Submitted referrals${leads.data ? ` (${leads.data.total})` : ''}`} padded={false}>
           {leads.error && !leads.data ? <ErrorState error={leads.error} onRetry={() => void leads.reload()} /> : !leads.data ? <Skeleton rows={4} /> : leads.data.items.length === 0 ? (
             <EmptyState title="No referrals yet" description="Leads submitted by this partner will appear here." />
@@ -299,9 +528,21 @@ function PartnerDetailsDrawer({ partner, onClose }: { partner: TeamPartnerApplic
             <>
               <div className="crm-table-wrap">
                 <table className="crm-table">
-                  <thead><tr><th>Lead / customer</th><th>Contact</th><th>Service</th><th>Stage</th><th>Status</th><th>Submitted</th><th /></tr></thead>
+                  <thead><tr><th>Lead / customer</th><th>Contact</th><th>Service</th><th>CRM stage</th><th>Status</th><th>Submitted</th><th>Partner lead processing</th><th>Commission verification</th><th /></tr></thead>
                   <tbody>
-                    {leads.data.items.map((lead) => (
+                    {leads.data.items.map((lead) => {
+                      const commission = commissionsByLeadId.get(lead._id)
+                      const trackingStatus = trackingStatuses[lead._id] ?? lead.tracking?.status ?? 'verification_pending'
+                      const trackingStep = [
+                        'verification_pending',
+                        'verification_confirmed',
+                        'loan_processing',
+                        'loan_disbursed',
+                        'commission_earned',
+                      ].indexOf(trackingStatus) + 1
+                      const trackingChoices = trackingStep >= 4 ? [trackingStatus] : editablePartnerTrackingStatuses
+                      const withdrawn = Boolean(lead.tracking?.withdrawnAt)
+                      return (
                       <tr key={lead._id}>
                         <td><strong>{lead.leadId}</strong><small>{lead.name}</small></td>
                         <td>{lead.phone}<small>{lead.email ?? 'No email provided'}</small></td>
@@ -309,15 +550,105 @@ function PartnerDetailsDrawer({ partner, onClose }: { partner: TeamPartnerApplic
                         <td><StageBadge stage={lead.stage} /></td>
                         <td><StatusBadge status={lead.status} /></td>
                         <td>{formatRelative(lead.createdAt)}</td>
+                        <td>
+                          <div className="crm-partner-tracking">
+                            {withdrawn && <Badge tone="gray">Withdrawn by partner</Badge>}
+                            <strong>{partnerTrackingLabels[trackingStatus]}</strong>
+                            <small>Step {trackingStep} of 5</small>
+                            <select
+                              className="crm-select"
+                              aria-label={`Tracking status for ${lead.leadId}`}
+                              value={trackingStatus}
+                              disabled={withdrawn}
+                              onChange={(event) => {
+                                const selectedStatus = trackingChoices.find((status) => status === event.target.value)
+                                if (selectedStatus) {
+                                  setTrackingStatuses({ ...trackingStatuses, [lead._id]: selectedStatus })
+                                }
+                              }}
+                            >
+                              {trackingChoices.map((status) => <option key={status} value={status}>{partnerTrackingLabels[status]}</option>)}
+                            </select>
+                            <textarea
+                              className="crm-textarea"
+                              rows={2}
+                              maxLength={1000}
+                              aria-label={`Partner update for ${lead.leadId}`}
+                              placeholder="Add a partner-visible update"
+                              value={trackingRemarks[lead._id] ?? ''}
+                              disabled={withdrawn}
+                              onChange={(event) => setTrackingRemarks({ ...trackingRemarks, [lead._id]: event.target.value })}
+                            />
+                            <Button
+                              size="sm"
+                              variant="primary"
+                              loading={savingAction === `tracking:${lead._id}`}
+                              disabled={withdrawn || (trackingStatus === 'loan_disbursed' && (lead.status !== 'completed' || !commission))}
+                              onClick={() => void updatePartnerLeadTracking(lead)}
+                            >
+                              {trackingStep >= 4 || trackingStatuses[lead._id] === lead.tracking?.status ? 'Send update' : 'Save status'}
+                            </Button>
+                            {lead.tracking?.updates.length ? (
+                              <details className="crm-partner-tracking-history">
+                                <summary>History ({lead.tracking.updates.length})</summary>
+                                <ul>
+                                  {[...lead.tracking.updates].reverse().map((update, index) => (
+                                    <li key={`${update.createdAt}-${index}`}>
+                                      <strong>{partnerTrackingLabels[update.status]}</strong>
+                                      {update.remark && <span>{update.remark}</span>}
+                                      <small>{formatRelative(update.createdAt)}</small>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </details>
+                            ) : null}
+                          </div>
+                        </td>
+                        <td>
+                          {(() => {
+                            if (withdrawn) return <span className="crm-muted">Withdrawn by partner</span>
+                            if (commission?.status === 'paid') return <span>{formatCurrency(commission.commissionAmount)} · Paid</span>
+                            if (lead.status !== 'completed') return <span className="crm-muted">Available after completion</span>
+                            return (
+                              <div className="crm-commission-verify">
+                                <Input
+                                  type="number"
+                                  min="0.01"
+                                  step="0.01"
+                                  aria-label={`Disbursed amount for ${lead.leadId}`}
+                                  placeholder="Amount disbursed"
+                                  value={disbursedAmounts[lead._id] ?? (commission ? String(commission.disbursedAmount) : '')}
+                                  onChange={(event) => setDisbursedAmounts({ ...disbursedAmounts, [lead._id]: event.target.value })}
+                                />
+                                <Button size="sm" variant="primary" loading={savingAction === `verify:${lead._id}`} onClick={() => void verifyCommission(lead, commission)}>
+                                  {commission ? 'Update 3%' : 'Verify 3%'}
+                                </Button>
+                              </div>
+                            )
+                          })()}
+                        </td>
                         <td><Button size="sm" variant="ghost" onClick={() => navigate(`/admin/leads/${lead._id}`)}>Full lead details</Button></td>
                       </tr>
-                    ))}
+                    )})}
                   </tbody>
                 </table>
               </div>
               <Pagination page={leads.data.page} totalPages={leads.data.totalPages} total={leads.data.total} limit={leads.data.limit} onPage={setPage} />
             </>
           )}
+        </Card>
+        <Card title="Email partner">
+          <form className="crm-form-grid" onSubmit={(event) => void sendPartnerMessage(event)}>
+            <Field label="Subject" required>
+              <Input required maxLength={160} value={messageSubject} onChange={(event) => setMessageSubject(event.target.value)} />
+            </Field>
+            <Field label="Message" required>
+              <textarea className="crm-textarea" required maxLength={4000} rows={5} value={partnerMessage} onChange={(event) => setPartnerMessage(event.target.value)} />
+            </Field>
+            <div className="crm-span-2">
+              <Button type="submit" variant="primary" loading={savingAction === 'message'}>Send email</Button>
+            </div>
+          </form>
         </Card>
       </div>
     </Drawer>

@@ -84,7 +84,36 @@ export interface TeamMember {
   name: string
   email: string
   phone: string
+  state: string
+  district: string
   status: 'pending' | 'approved' | 'rejected'
+  profileComplete: boolean
+  profilePhotoUploaded: boolean
+  aadhaarNumberSaved: boolean
+  aadhaarDocumentMode: 'pdf' | 'front_back' | null
+  aadhaarPdfUploaded: boolean
+  aadhaarFrontUploaded: boolean
+  aadhaarBackUploaded: boolean
+  profileReminderEmailSent?: boolean
+}
+
+export type TeamLeadTrackingStatus =
+  | 'verification_pending'
+  | 'verification_confirmed'
+  | 'loan_processing'
+  | 'loan_disbursed'
+  | 'commission_earned'
+
+export interface TeamLeadTrackingUpdate {
+  status: TeamLeadTrackingStatus
+  remark: string
+  createdAt: string
+}
+
+export interface TeamLeadTracking {
+  status: TeamLeadTrackingStatus
+  updates: TeamLeadTrackingUpdate[]
+  withdrawnAt?: string | null
 }
 
 export interface TeamLead {
@@ -98,6 +127,94 @@ export interface TeamLead {
   status: string
   createdAt: string
   documentCount: number
+  loanAmount?: number
+  loanDetails?: Record<string, string>
+  city?: string
+  notes?: string
+  tracking?: TeamLeadTracking
+  documents?: Array<{
+    id: string
+    name: string
+    key?: string
+    filename?: string
+    contentType?: string
+    size?: number
+  }>
+}
+
+export interface TeamPartnerNotification {
+  id: string
+  kind: 'lead_update' | 'profile_reminder'
+  lead: { leadId: string; name: string } | null
+  status: TeamLeadTrackingStatus | null
+  title: string
+  message: string
+  readAt: string | null
+  createdAt: string
+}
+
+export interface TeamPartnerNotificationPage {
+  items: TeamPartnerNotification[]
+  total: number
+  page: number
+  limit: number
+  totalPages: number
+  unreadCount: number
+}
+
+export interface TeamTrainingItem {
+  id: string
+  title: string
+  description: string
+  kind: 'video' | 'pdf' | 'guide'
+  videoId: string | null
+  body: string
+  steps: string[]
+  file: { filename: string; size: number } | null
+  sortOrder: number
+  createdAt: string
+}
+
+export interface TeamLeadInput {
+  name: string
+  phone: string
+  email: string
+  loanType: string
+  loanAmount: string
+  city: string
+  notes: string
+  loanDetails: Record<string, string>
+}
+
+export interface TeamCommission {
+  id: string
+  lead: { leadId: string; name: string; service: string } | null
+  disbursedAmount: number
+  commissionRate: number
+  commissionAmount: number
+  status: 'pending_approval' | 'awaiting_bank_details' | 'ready_for_payout' | 'rejected' | 'paid'
+  verifiedAt: string
+  approvedAt?: string | null
+  rejectedAt?: string | null
+  rejectionReason?: string | null
+  paidAt?: string | null
+  paymentReference?: string | null
+}
+
+export interface TeamEarnings {
+  summary: { totalEarned: number; pending: number; approved: number; totalPaid: number }
+  payoutDetails: { saved: boolean; updatedAt?: string | null }
+  commissions: TeamCommission[]
+}
+
+export interface TeamPayoutDetailsInput {
+  beneficiaryName: string
+  accountNumber: string
+  bankName: string
+  ifsc: string
+  accountType: 'savings' | 'current'
+  branch: string
+  upiId: string
 }
 
 async function teamRequest<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
@@ -129,17 +246,34 @@ async function teamRequest<T>(path: string, method = 'GET', body?: unknown): Pro
 }
 
 export const teamApi = {
-  requestOtp: (input: { mode: 'signup' | 'login'; name?: string; email: string; phone?: string }) =>
-    teamRequest<{ message: string }>('/otp', 'POST', input),
-  verifyOtp: (input: { email: string; code: string }) =>
-    teamRequest<{ member: TeamMember }>('/verify', 'POST', input),
+  authenticateGoogle: (input: { mode: 'signup' | 'login'; idToken: string; email: string; name?: string; phone?: string }) =>
+    teamRequest<{ member: TeamMember }>('/google-auth', 'POST', input),
   session: () => teamRequest<{ member: TeamMember }>('/session'),
+  training: () => teamRequest<{ items: TeamTrainingItem[] }>('/training'),
+  trainingFileUrl: (id: string) => `${apiBaseUrl}/api/team/training/${encodeURIComponent(id)}/file`,
+  trainingGuidePdfUrl: (id: string) => `${apiBaseUrl}/api/team/training/${encodeURIComponent(id)}/pdf`,
+  saveProfile: (form: FormData) => teamRequest<{ member: TeamMember; message: string }>('/profile', 'PUT', form),
+  profileFileUrl: (kind: 'photo' | 'aadhaar-pdf' | 'aadhaar-front' | 'aadhaar-back') =>
+    `${apiBaseUrl}/api/team/profile/files/${encodeURIComponent(kind)}`,
   logout: () => teamRequest<void>('/logout', 'POST', {}),
   leads: () => teamRequest<{ items: TeamLead[] }>('/leads'),
+  documentFileUrl: (leadId: string, documentId: string) =>
+    `${apiBaseUrl}/api/team/leads/${encodeURIComponent(leadId)}/documents/${encodeURIComponent(documentId)}/file`,
+  notifications: (page = 1, limit = 20) =>
+    teamRequest<TeamPartnerNotificationPage>(`/notifications?page=${page}&limit=${limit}`),
+  markNotificationRead: (id: string) =>
+    teamRequest<void>(`/notifications/${encodeURIComponent(id)}/read`, 'POST', {}),
+  earnings: () => teamRequest<TeamEarnings>('/earnings'),
+  savePayoutDetails: (input: TeamPayoutDetailsInput) => teamRequest<{ message: string }>('/payout-details', 'PUT', input),
   createLead: (form: FormData) => teamRequest<{
     lead: { id: string; leadId: string; name: string; service: string }
     message: string
   }>('/leads', 'POST', form),
+  updateLead: (id: string, form: FormData) => teamRequest<{
+    lead: TeamLead
+    message: string
+  }>(`/leads/${encodeURIComponent(id)}`, 'PATCH', form),
+  withdrawLead: (id: string) => teamRequest<{ message: string }>(`/leads/${encodeURIComponent(id)}/withdraw`, 'POST', {}),
 }
 
 export interface SocialLinks {
