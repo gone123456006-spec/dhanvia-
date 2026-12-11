@@ -42,10 +42,23 @@ import { createRole, deleteRole, listRoles, updateRole } from '../controllers/ro
 import { getSettingsHandler, getSocialAccounts, meta, updateSettings, updateSocialAccounts } from '../controllers/settings.controller.js'
 import { listSupportRequests, updateSupportRequest } from '../controllers/support.controller.js'
 import {
+  archivePartnerTraining,
+  createPartnerTraining,
+  listPartnerTrainingAdmin,
+  updatePartnerTraining,
+} from '../controllers/partnerTraining.controller.js'
+import {
+  approveTeamPartnerCommission,
   approveTeamPartner,
   listTeamPartners,
+  listTeamPartnerCommissions,
   listTeamPartnerLeads,
+  payTeamPartnerCommission,
+  rejectTeamPartnerCommission,
   rejectTeamPartner,
+  sendTeamPartnerMessage,
+  updateTeamPartnerLeadTracking,
+  verifyTeamPartnerCommission,
 } from '../controllers/team.controller.js'
 import { createTaskHandler, listTasks, updateTask } from '../controllers/tasks.controller.js'
 import { createUser, listUsers, resetUserPassword, updateUser } from '../controllers/users.controller.js'
@@ -113,7 +126,18 @@ crmRouter.post('/users', requireSuperAdmin, createUser)
 crmRouter.patch('/users/:id', requireSuperAdmin, updateUser)
 crmRouter.post('/users/:id/reset-password', requireSuperAdmin, resetUserPassword)
 crmRouter.get('/team-partners', requireSuperAdmin, listTeamPartners)
+crmRouter.get('/partner-training', requireSuperAdmin, listPartnerTrainingAdmin)
+crmRouter.post('/partner-training', requireSuperAdmin, upload.single('file'), createPartnerTraining)
+crmRouter.put('/partner-training/:id', requireSuperAdmin, upload.single('file'), updatePartnerTraining)
+crmRouter.patch('/partner-training/:id/archive', requireSuperAdmin, archivePartnerTraining)
 crmRouter.get('/team-partners/:id/leads', requireSuperAdmin, listTeamPartnerLeads)
+crmRouter.patch('/team-partners/:id/leads/:leadId/tracking', requireSuperAdmin, updateTeamPartnerLeadTracking)
+crmRouter.get('/team-partners/:id/commissions', requireSuperAdmin, listTeamPartnerCommissions)
+crmRouter.post('/team-partners/:id/leads/:leadId/commission', requireSuperAdmin, verifyTeamPartnerCommission)
+crmRouter.post('/team-partners/:id/commissions/:commissionId/approve', requireSuperAdmin, approveTeamPartnerCommission)
+crmRouter.post('/team-partners/:id/commissions/:commissionId/reject', requireSuperAdmin, rejectTeamPartnerCommission)
+crmRouter.post('/team-partners/:id/commissions/:commissionId/payout', requireSuperAdmin, payTeamPartnerCommission)
+crmRouter.post('/team-partners/:id/messages', requireSuperAdmin, sendTeamPartnerMessage)
 crmRouter.post('/team-partners/:id/approve', requireSuperAdmin, approveTeamPartner)
 crmRouter.post('/team-partners/:id/reject', requireSuperAdmin, rejectTeamPartner)
 

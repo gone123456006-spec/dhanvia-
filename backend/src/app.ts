@@ -29,7 +29,7 @@ app.use(helmet({
       fontSrc: ["'self'", 'data:', 'https://fonts.gstatic.com'],
       imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
       connectSrc: ["'self'"],
-      frameSrc: ['https://www.google.com', 'https://maps.google.com', 'blob:'],
+      frameSrc: ['https://www.google.com', 'https://maps.google.com', 'https://www.youtube-nocookie.com', 'blob:'],
       objectSrc: ["'none'"],
       baseUri: ["'self'"],
       formAction: ["'self'"],

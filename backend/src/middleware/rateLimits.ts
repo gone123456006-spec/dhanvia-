@@ -17,20 +17,12 @@ export const loginLimiter = rateLimit({
   message: { error: 'Too many sign-in attempts. Please wait 15 minutes and try again.' },
 })
 
-export const teamOtpLimiter = rateLimit({
+export const teamGoogleAuthLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 5,
+  limit: 15,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
-  message: { error: 'Too many code requests. Please try again in 15 minutes.' },
-})
-
-export const teamVerifyLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 10,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  message: { error: 'Too many verification attempts. Please try again later.' },
+  message: { error: 'Too many Google sign-in attempts. Please try again later.' },
 })
 
 export const adminApiLimiter = rateLimit({

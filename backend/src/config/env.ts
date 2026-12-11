@@ -13,6 +13,10 @@ if (dnsServers.length) setServers(dnsServers)
 
 const list = (fallback: string) => z.string().default(fallback).transform((value) => value.split(',').map((item) => item.trim()).filter(Boolean))
 const flag = z.enum(['true', 'false']).transform((value) => value === 'true')
+const optionalEncryptionKey = z.preprocess(
+  (value) => typeof value === 'string' && !value.trim() ? undefined : value,
+  z.string().regex(/^[a-f\d]{64}$/i, 'TEAM_PAYOUT_ENCRYPTION_KEY must be 64 hexadecimal characters').optional(),
+)
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
@@ -41,6 +45,10 @@ const schema = z.object({
   BREVO_SMTP_LOGIN: z.string().trim().min(1).optional(),
   BREVO_SMTP_KEY: z.string().trim().min(1).optional(),
   BREVO_SENDER_EMAIL: z.email().optional(),
+  FIREBASE_PROJECT_ID: z.string().trim().min(1).default('pranavone-d3ec9'),
+  FIREBASE_CLIENT_EMAIL: z.email().optional(),
+  FIREBASE_PRIVATE_KEY: z.string().trim().min(1).optional(),
+  TEAM_PAYOUT_ENCRYPTION_KEY: optionalEncryptionKey,
   /** Set automatically by Render to the service's public URL. */
   RENDER_EXTERNAL_URL: z.url().optional(),
 })
@@ -51,6 +59,7 @@ const environment = {
   BREVO_SMTP_PORT: process.env.BREVO_SMTP_PORT ?? process.env.SMTP_PORT ?? process.env.Port,
   BREVO_SMTP_LOGIN: process.env.BREVO_SMTP_LOGIN ?? process.env.SMTP_LOGIN ?? process.env.Login,
   BREVO_SMTP_KEY: process.env.BREVO_SMTP_KEY ?? process.env.SMTP_KEY,
+  TEAM_PAYOUT_ENCRYPTION_KEY: process.env.TEAM_PAYOUT_ENCRYPTION_KEY,
 }
 
 const parsed = schema.safeParse(environment)
@@ -105,6 +114,10 @@ export const env = {
   brevoSmtpLogin: values.BREVO_SMTP_LOGIN,
   brevoSmtpKey: values.BREVO_SMTP_KEY,
   brevoSenderEmail: values.BREVO_SENDER_EMAIL,
+  firebaseProjectId: values.FIREBASE_PROJECT_ID,
+  firebaseClientEmail: values.FIREBASE_CLIENT_EMAIL,
+  firebasePrivateKey: values.FIREBASE_PRIVATE_KEY,
+  teamPayoutEncryptionKey: values.TEAM_PAYOUT_ENCRYPTION_KEY,
 }
 
 if (isProduction && !env.cookieSecure) {
