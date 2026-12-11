@@ -124,7 +124,51 @@ export interface TeamPartnerReferral {
   stage: LeadStage
   status: LeadStatus
   createdAt: string
+  tracking?: {
+    status: TeamPartnerTrackingStatus
+    updates: Array<{ status: TeamPartnerTrackingStatus; remark: string; createdAt: string }>
+    withdrawnAt?: string | null
+    withdrawalReason?: string
+  }
   assignedTo?: Pick<UserRef, 'name' | 'employeeCode'> | null
+}
+
+export type TeamPartnerTrackingStatus =
+  | 'verification_pending'
+  | 'verification_confirmed'
+  | 'loan_processing'
+  | 'loan_disbursed'
+  | 'commission_earned'
+
+export interface TeamPartnerCommission {
+  id: string
+  lead: { _id: string; leadId: string; name: string; service: string; status: LeadStatus } | null
+  disbursedAmount: number
+  commissionRate: number
+  commissionAmount: number
+  status: 'pending_approval' | 'awaiting_bank_details' | 'ready_for_payout' | 'rejected' | 'paid'
+  verifiedAt: string
+  approvedAt?: string | null
+  rejectedAt?: string | null
+  rejectionReason?: string | null
+  paidAt?: string | null
+  paymentReference?: string | null
+}
+
+export interface TeamPartnerPayoutDetails {
+  beneficiaryName: string
+  accountNumber: string
+  bankName: string
+  ifsc: string
+  accountType: 'savings' | 'current'
+  branch?: string
+  upiId?: string
+}
+
+export interface TeamPartnerCommissionData {
+  payoutDetails: TeamPartnerPayoutDetails | null
+  payoutDetailsUpdatedAt?: string | null
+  commissions: TeamPartnerCommission[]
 }
 
 export interface Task {

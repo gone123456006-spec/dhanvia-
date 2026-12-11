@@ -235,12 +235,12 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }: {
   )
 }
 
-export function Drawer({ open, onClose, title, subtitle, children, footer }: { open: boolean; onClose: () => void; title: string; subtitle?: ReactNode; children: ReactNode; footer?: ReactNode }) {
+export function Drawer({ open, onClose, title, subtitle, children, footer, className, overlayClassName }: { open: boolean; onClose: () => void; title: string; subtitle?: ReactNode; children: ReactNode; footer?: ReactNode; className?: string; overlayClassName?: string }) {
   useOverlay(open, onClose)
   if (!open) return null
   return createPortal(
-    <div className="crm-overlay crm-overlay-drawer" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <aside className="crm-drawer" role="dialog" aria-modal="true" aria-label={title}>
+    <div className={`crm-overlay crm-overlay-drawer${overlayClassName ? ` ${overlayClassName}` : ''}`} onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+      <aside className={`crm-drawer${className ? ` ${className}` : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         <header className="crm-modal-header">
           <div>
             <h2>{title}</h2>

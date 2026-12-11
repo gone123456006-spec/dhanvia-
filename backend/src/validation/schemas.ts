@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { teamLeadManualStatuses } from '../domain/teamLeadTracking.js'
+import { indianStates, type IndianState } from '../domain/indianStates.js'
 import {
   callOutcomes,
   conversationChannels,
@@ -64,10 +66,11 @@ const gmailAddress = z.string().trim().toLowerCase().email('Enter a valid Gmail 
   .refine((value) => value.endsWith('@gmail.com') || value.endsWith('@googlemail.com'), 'Use your Gmail address')
 const indianMobile = z.string().trim().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number')
 
-export const teamOtpRequestSchema = z.object({
+export const teamGoogleAuthSchema = z.object({
   mode: z.enum(['signup', 'login']),
-  name: name.optional(),
+  idToken: z.string().trim().min(1).max(8192),
   email: gmailAddress,
+  name: name.optional(),
   phone: indianMobile.optional(),
 }).superRefine((input, context) => {
   if (input.mode === 'signup') {
@@ -76,19 +79,95 @@ export const teamOtpRequestSchema = z.object({
   }
 })
 
-export const teamOtpVerifySchema = z.object({
-  email: gmailAddress,
-  code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code'),
+export const teamPartnerProfileSchema = z.object({
+  name,
+  phone: indianMobile,
+  state: z.string().trim().min(1).max(80)
+    .refine((value) => indianStates.includes(value as IndianState), 'Choose a valid Indian state or union territory.'),
+  district: z.string().trim().min(2).max(100),
+  aadhaarNumber: z.preprocess(
+    blankToUndefined,
+    z.string().regex(/^[2-9]\d{11}$/, 'Enter a valid 12-digit Aadhaar number.').optional(),
+  ),
 })
+
+const teamLoanDetailsSchema = z.record(z.string().max(80), z.string().trim().max(1000))
+
+const parseTeamLoanDetails = (value: unknown) => {
+  if (typeof value !== 'string') return value
+  try {
+    return JSON.parse(value) as unknown
+  } catch {
+    return value
+  }
+}
 
 export const teamLeadSchema = z.object({
   name,
   phone: indianMobile,
   email: optionalEmail,
-  loanType: z.enum(['Home Loan', 'Personal Loan']),
+  loanType: z.enum(['Personal Loan', 'Home Loan', 'Business Loan']),
   loanAmount: z.preprocess(blankToUndefined, z.coerce.number().min(0).max(1_000_000_000).optional()),
   city: optionalText(80),
   notes: optionalText(2000),
+  loanDetails: z.preprocess(parseTeamLoanDetails, teamLoanDetailsSchema.optional()),
+})
+
+export const updateTeamLeadSchema = z.object({
+  name: name.optional(),
+  phone: indianMobile.optional(),
+  email: z.union([z.literal(''), email]).optional(),
+  loanType: z.enum(['Personal Loan', 'Home Loan', 'Business Loan']).optional(),
+  loanAmount: z.preprocess(
+    (value) => value === '' ? null : value,
+    z.coerce.number().min(0).max(1_000_000_000).nullable().optional(),
+  ),
+  city: z.string().trim().max(80).optional(),
+  notes: z.string().trim().max(2000).optional(),
+  loanDetails: z.preprocess(parseTeamLoanDetails, teamLoanDetailsSchema.optional()),
+}).refine((value) => Object.keys(value).length > 0, 'Nothing to update')
+
+const optionalUpiId = z.preprocess(
+  blankToUndefined,
+  z.string().trim().regex(/^[\w.-]{2,100}@[\w.-]{2,100}$/, 'Enter a valid UPI ID').optional(),
+)
+
+export const teamPayoutDetailsSchema = z.object({
+  beneficiaryName: name,
+  accountNumber: z.string().trim().regex(/^\d{6,20}$/, 'Enter a valid bank account number'),
+  bankName: z.string().trim().min(2, 'Enter the bank name').max(100),
+  ifsc: z.string().trim().toUpperCase().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, 'Enter a valid IFSC code'),
+  accountType: z.enum(['savings', 'current']),
+  branch: optionalText(100),
+  upiId: optionalUpiId,
+})
+export type TeamPayoutDetailsInput = z.infer<typeof teamPayoutDetailsSchema>
+
+export const teamCommissionVerificationSchema = z.object({
+  disbursedAmount: z.coerce.number()
+    .positive('Enter the amount actually disbursed')
+    .max(1_000_000_000)
+    .refine((value) => /^\d+(?:\.\d{1,2})?$/.test(String(value)), 'Amount can have up to 2 decimal places'),
+  remark: optionalText(1000),
+})
+
+export const teamLeadTrackingUpdateSchema = z.object({
+  status: z.enum(teamLeadManualStatuses),
+  remark: optionalText(1000),
+})
+
+export const teamCommissionPayoutSchema = z.object({
+  paymentReference: z.string().trim().min(2, 'Enter the bank transfer reference').max(120),
+})
+
+export const teamCommissionRejectionSchema = z.object({
+  reason: z.string().trim().min(3, 'Enter a rejection reason').max(500),
+})
+
+export const teamPartnerMessageSchema = z.object({
+  subject: z.string().trim().min(3, 'Enter an email subject').max(160)
+    .refine((value) => !/[\r\n]/.test(value), 'Email subject must be a single line'),
+  message: z.string().trim().min(2, 'Enter a message').max(4000),
 })
 
 // ── Auth & users ────────────────────────────────────────────────────────────

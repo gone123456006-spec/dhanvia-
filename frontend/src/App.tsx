@@ -25,6 +25,8 @@ import { TeamPortalPage } from './components/TeamPortalPage'
 const INTRO_SEEN_KEY = 'dhanvia-intro-seen'
 
 function shouldPlayIntro() {
+  const path = window.location.pathname.replace(/\/$/, '')
+  if (path === '/join-our-team' || path.startsWith('/join-our-team/')) return false
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false
   try {
     return sessionStorage.getItem(INTRO_SEEN_KEY) !== '1'
@@ -46,9 +48,7 @@ function App() {
     sessionStorage.removeItem('selectedRegistrationService')
     return selectedService
   })
-  const [showIntro, setShowIntro] = useState(() =>
-    window.location.pathname.replace(/\/$/, '') === '/join-our-team' ? false : shouldPlayIntro(),
-  )
+  const [showIntro, setShowIntro] = useState(shouldPlayIntro)
   const [entered, setEntered] = useState(() => !showIntro)
   const handleIntroReveal = useCallback(() => setEntered(true), [])
   const handleIntroDone = useCallback(() => setShowIntro(false), [])
@@ -65,7 +65,7 @@ function App() {
   useScrollReveal(entered)
 
   const currentPath = window.location.pathname.replace(/\/$/, '')
-  const isTeamPage = currentPath === '/join-our-team'
+  const isTeamPage = currentPath === '/join-our-team' || currentPath.startsWith('/join-our-team/')
   const isContactPage = currentPath === '/contact'
   const isRegistrationPage = currentPath === '/company-registration' || currentPath === '/registration-details'
   const isServicesPage = currentPath === '/services'

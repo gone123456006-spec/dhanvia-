@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express'
 import mongoose, { mongo } from 'mongoose'
 import { Readable } from 'node:stream'
+import { env } from '../config/env.js'
 import { currentUser } from '../middleware/auth.js'
 import { HttpError } from '../middleware/errorHandler.js'
 import { CallModel } from '../models/call.model.js'
@@ -14,6 +15,7 @@ import { TaskModel } from '../models/task.model.js'
 import { loadAccessibleLead, toObjectId } from '../services/access.js'
 import { logActivity } from '../services/activity.js'
 import { logCall, onDocumentsChanged, onPaymentsChanged, refreshNextAction } from '../services/leadLifecycle.js'
+import { decryptTeamProfileFile } from '../utils/payoutCrypto.js'
 import {
   conversationSchema,
   createDocumentSchema,
@@ -167,13 +169,39 @@ export async function uploadDocumentFile(request: Request, response: Response): 
 }
 
 export async function downloadDocumentFile(request: Request, response: Response): Promise<void> {
-  const { document } = await loadAccessibleDocument(request)
+  const { document, lead } = await loadAccessibleDocument(request)
   if (!document.file) throw new HttpError(404, 'No file uploaded for this document')
   response.setHeader('Content-Type', document.file.contentType)
   const asciiName = document.file.filename.replace(/[^\x20-\x7e]|["\\]/g, '_')
   response.setHeader('Content-Disposition', `attachment; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(document.file.filename)}`)
   response.setHeader('X-Content-Type-Options', 'nosniff')
-  bucket().openDownloadStream(document.file.fileId).on('error', () => response.destroy()).pipe(response)
+  const storage = bucket()
+  const storedFile = await storage.find({ _id: document.file.fileId }).next()
+  if (!storedFile) throw new HttpError(404, 'Document file not found')
+  if (storedFile.metadata?.encrypted !== true) {
+    storage.openDownloadStream(document.file.fileId).on('error', () => response.destroy()).pipe(response)
+    return
+  }
+  if (!env.teamPayoutEncryptionKey || !lead.teamMember) {
+    throw new HttpError(503, 'Secure partner document storage is not configured. Please contact the system administrator.')
+  }
+  const storedOwnerId = storedFile.metadata.teamMember
+  if (!storedOwnerId || String(storedOwnerId) !== String(lead.teamMember)) {
+    throw new HttpError(500, 'Encrypted document ownership could not be verified.')
+  }
+  const chunks: Buffer[] = []
+  for await (const chunk of storage.openDownloadStream(document.file.fileId)) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk))
+  }
+  const content = decryptTeamProfileFile(
+    Buffer.concat(chunks),
+    Buffer.from(env.teamPayoutEncryptionKey, 'hex'),
+    String(lead.teamMember),
+    'lead-documents',
+  )
+  response.setHeader('Content-Length', content.length)
+  response.setHeader('Cache-Control', 'private, no-store')
+  response.end(content)
 }
 
 // ── Payments ────────────────────────────────────────────────────────────────

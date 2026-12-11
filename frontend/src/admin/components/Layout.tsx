@@ -171,6 +171,13 @@ export function Layout({ children }: { children: ReactNode }) {
         { to: '/admin/settings', label: 'Settings', icon: 'settings' },
       ],
     },
+    {
+      section: 'Partner Management',
+      items: [
+        { to: '/admin/partners', label: 'Partner operations', icon: 'team', visible: caps.isSuperAdmin },
+        { to: '/admin/partner-training', label: 'Partner training', icon: 'team', visible: caps.isSuperAdmin },
+      ],
+    },
   ]
 
   const isActive = (to: string) => (to === '/admin' ? pathname === '/admin' : pathname.startsWith(to))
@@ -193,7 +200,7 @@ export function Layout({ children }: { children: ReactNode }) {
           </span>
         </div>
         <nav aria-label="Main">
-          {nav.map((group) => (
+          {nav.filter((group) => group.items.some((item) => item.visible !== false)).map((group) => (
             <div className="crm-nav-group" key={group.section}>
               <span className="crm-nav-heading">{group.section}</span>
               {group.items.filter((item) => item.visible !== false).map((item) => (

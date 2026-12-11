@@ -167,6 +167,7 @@ export interface CreateLeadInput {
   interest?: InterestLevel
   dealValue?: number
   loanAmount?: number
+  loanDetails?: Record<string, string>
   assignedTo?: string | null
   followUpAt?: Date
   notes?: string
@@ -197,7 +198,7 @@ export async function createLead(
       action: 'customer_created', newValue: { customerId: customer.customerId, name: customer.name },
       entityType: 'customer', entityId: customer._id,
     })
-  } else if (input.email && !customer.email) {
+  } else if (!input.teamMember && input.email && !customer.email) {
     customer.email = input.email
     await customer.save()
   }
@@ -239,7 +240,8 @@ export async function createLead(
     teamMember: input.teamMember,
     name: input.name,
     phone,
-    email: input.email ?? customer.email,
+    email: input.teamMember ? input.email : input.email ?? customer.email,
+    city: input.city,
     service: input.service,
     source: input.source,
     sourceDetail: input.sourceDetail,
@@ -247,6 +249,7 @@ export async function createLead(
     interest: input.interest ?? 'unknown',
     dealValue: input.dealValue ?? 0,
     loanAmount: input.loanAmount,
+    loanDetails: input.loanDetails,
     notes: input.notes,
     createdBy: actor.id,
     lastInteractionAt: actor.origin === 'website' ? new Date() : undefined,

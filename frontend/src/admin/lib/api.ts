@@ -48,6 +48,7 @@ export const api = {
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
   delete: <T>(path: string) => request<T>('DELETE', path),
   upload: <T>(path: string, form: FormData) => request<T>('POST', path, form),
+  uploadPut: <T>(path: string, form: FormData) => request<T>('PUT', path, form),
 }
 
 export function qs(params: object): string {
