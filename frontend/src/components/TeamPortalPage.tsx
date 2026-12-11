@@ -637,10 +637,52 @@ const hindiTranslations: Record<string, string> = {
   'WhatsApp': 'व्हाट्सऐप',
   'The support Gmail address has not been confirmed yet. Please use WhatsApp for now.': 'सहायता के लिए Gmail पता अभी पुष्टि नहीं हुआ है। फ़िलहाल व्हाट्सऐप से संपर्क करें।',
   'This portal policy is general operational information and does not replace a separate signed partner agreement or applicable law.': 'यह पोर्टल नीति सामान्य संचालन संबंधी जानकारी है और किसी अलग हस्ताक्षरित पार्टनर समझौते या लागू कानून का स्थान नहीं लेती।',
+  'Google sign-in could not be completed. Please refresh the page and try again. If the problem continues, contact Dhanvia support.': 'Google से साइन-इन पूरा नहीं हो सका। कृपया पेज रीफ़्रेश करके फिर कोशिश करें। समस्या बनी रहे तो Dhanvia सहायता से संपर्क करें।',
+  'Google sign-in is not available on this website yet. Please try again later or contact Dhanvia support.': 'इस वेबसाइट पर Google से साइन-इन अभी उपलब्ध नहीं है। कृपया बाद में फिर कोशिश करें या Dhanvia सहायता से संपर्क करें।',
+  'Your browser blocked the Google sign-in window. Allow pop-ups for this website, then try again.': 'आपके ब्राउज़र ने Google साइन-इन विंडो को रोक दिया। इस वेबसाइट के लिए पॉप-अप की अनुमति दें और फिर कोशिश करें।',
+  'Google sign-in was closed before it finished. Click the sign-in button to try again.': 'Google साइन-इन पूरा होने से पहले विंडो बंद हो गई। फिर कोशिश करने के लिए साइन-इन बटन दबाएँ।',
+  'A Google sign-in window is already open. Finish it or close it, then try again.': 'Google साइन-इन की एक विंडो पहले से खुली है। उसमें प्रक्रिया पूरी करें या उसे बंद करके फिर कोशिश करें।',
+  'Could not connect to Google. Check your internet connection and try again.': 'Google से कनेक्ट नहीं हो सका। अपना इंटरनेट कनेक्शन जाँचें और फिर कोशिश करें।',
+  'Google sign-in is temporarily unavailable. Please try again later or contact Dhanvia support.': 'Google साइन-इन अभी उपलब्ध नहीं है। कृपया बाद में फिर कोशिश करें या Dhanvia सहायता से संपर्क करें।',
+  'Too many sign-in attempts. Please wait a few minutes before trying again.': 'साइन-इन के बहुत अधिक प्रयास हुए हैं। कृपया कुछ मिनट रुककर फिर कोशिश करें।',
+  'This email already has an account. Sign in using the method you used before.': 'इस ईमेल से पहले से खाता बना है। कृपया उसी तरीके से साइन-इन करें जिसका आपने पहले उपयोग किया था।',
+  'This account is currently unavailable. Please contact Dhanvia support.': 'यह खाता अभी उपलब्ध नहीं है। कृपया Dhanvia सहायता से संपर्क करें।',
 }
 
 function translate(language: TeamLanguage, englishText: string) {
   return language === 'hi' ? hindiTranslations[englishText] ?? englishText : englishText
+}
+
+const googleAuthErrorMessages: Record<string, string> = {
+  'auth/unauthorized-domain': 'Google sign-in is not available on this website yet. Please try again later or contact Dhanvia support.',
+  'auth/popup-blocked': 'Your browser blocked the Google sign-in window. Allow pop-ups for this website, then try again.',
+  'auth/popup-closed-by-user': 'Google sign-in was closed before it finished. Click the sign-in button to try again.',
+  'auth/cancelled-popup-request': 'A Google sign-in window is already open. Finish it or close it, then try again.',
+  'auth/network-request-failed': 'Could not connect to Google. Check your internet connection and try again.',
+  'auth/operation-not-allowed': 'Google sign-in is temporarily unavailable. Please try again later or contact Dhanvia support.',
+  'auth/invalid-api-key': 'Google sign-in is temporarily unavailable. Please try again later or contact Dhanvia support.',
+  'auth/internal-error': 'Google sign-in could not be completed. Please refresh the page and try again. If the problem continues, contact Dhanvia support.',
+  'auth/too-many-requests': 'Too many sign-in attempts. Please wait a few minutes before trying again.',
+  'auth/account-exists-with-different-credential': 'This email already has an account. Sign in using the method you used before.',
+  'auth/user-disabled': 'This account is currently unavailable. Please contact Dhanvia support.',
+  'auth/invalid-credential': 'Google sign-in could not be completed. Please refresh the page and try again. If the problem continues, contact Dhanvia support.',
+}
+
+function getGoogleSignInErrorMessage(error: unknown, language: TeamLanguage) {
+  if (
+    typeof error === 'object'
+    && error !== null
+    && 'code' in error
+    && typeof error.code === 'string'
+    && error.code.startsWith('auth/')
+  ) {
+    console.error('Partner Google sign-in failed', { code: error.code })
+    return translate(
+      language,
+      googleAuthErrorMessages[error.code] ?? 'Google sign-in is temporarily unavailable. Please try again later or contact Dhanvia support.',
+    )
+  }
+  return error instanceof Error ? error.message : translate(language, 'Could not sign in with Google.')
 }
 
 function leadDetailsIdFromPath(path = window.location.pathname): string | null {
@@ -1515,7 +1557,7 @@ export function TeamPortalPage() {
       }
       if (result.member.status === 'approved') await loadLeads()
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not sign in with Google.')
+      setError(getGoogleSignInErrorMessage(caught, language))
     } finally {
       setBusy(false)
       setAuthLoading(false)
