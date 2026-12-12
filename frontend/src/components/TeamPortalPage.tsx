@@ -1311,6 +1311,7 @@ export function TeamPortalPage() {
 
   function navigateToTab(tab: StandardTeamTab) {
     setMobileNavOpen(false)
+    setIsCalculatorOpen(false)
     if (window.location.pathname !== teamTabPaths[tab]) {
       window.history.pushState({ teamTab: tab }, '', teamTabPaths[tab])
     }
@@ -1325,6 +1326,7 @@ export function TeamPortalPage() {
   function openLeadDetails(item: TeamLead) {
     const path = `/join-our-team/leads/${encodeURIComponent(item._id)}`
     if (window.location.pathname !== path) window.history.pushState({ teamTab: 'leadDetails', leadId: item._id }, '', path)
+    setIsCalculatorOpen(false)
     setSelectedLeadId(item._id)
     setAccountTab('leadDetails')
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -1333,6 +1335,7 @@ export function TeamPortalPage() {
   useEffect(() => {
     const handleBackNavigation = () => {
       const tab = teamTabFromPath()
+      setIsCalculatorOpen(false)
       setSelectedLeadId(leadDetailsIdFromPath())
       if (tab === 'earnings' || tab === 'account') {
         setError('')
@@ -2073,7 +2076,7 @@ export function TeamPortalPage() {
             </aside>
 
             <div className={`team-account-main${accountTab === 'submit' ? ' team-account-main-submit' : ''}${accountTab === 'overview' ? ' team-account-main-overview' : ''}`}>
-              <div className={`team-account-heading${accountTab === 'leadDetails' ? ' team-account-heading-details' : ''}`}>
+              <div className={`team-account-heading${accountTab === 'leadDetails' ? ' team-account-heading-details' : ''}${accountTab === 'calculator' ? ' team-account-heading-calculator' : ''}`}>
                 <div>
                   {accountTab !== 'overview' && <span className="team-eyebrow">{t('PARTNER WORKSPACE')}</span>}
                   <h2 id="team-page-title">{accountTab === 'overview' ? `${greetingForCurrentTime(language)}, ${member.name}` : accountTab === 'submit' ? t('Submit a lead') : accountTab === 'leads' ? t('My leads') : accountTab === 'notifications' ? t('Notifications') : accountTab === 'training' ? t('Training') : accountTab === 'offers' ? t('Offers') : accountTab === 'calculator' ? t('Loan calculator') : accountTab === 'eligibility' ? t('Quick eligibility check') : accountTab === 'leadDetails' ? t('Referral details') : accountTab === 'earnings' ? t('Earnings') : accountTab === 'settings' ? t('Settings') : t('Account')}</h2>
@@ -3007,7 +3010,7 @@ export function TeamPortalPage() {
           </div>
         )}
       </div>
-      {member && (
+      {member && accountTab !== 'calculator' && (
         <>
           {!isCalculatorOpen && (
             <button className="team-calculator-launcher" type="button" onClick={() => setIsCalculatorOpen(true)}>
