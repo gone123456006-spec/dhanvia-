@@ -61,9 +61,5 @@ services:
         value: G-V0SHJ21XN1
       - key: FIREBASE_PROJECT_ID
         value: pranavone-d3ec9
-      - key: FIREBASE_CLIENT_EMAIL
-        sync: false
-      - key: FIREBASE_PRIVATE_KEY
-        sync: false
       - key: TEAM_PAYOUT_ENCRYPTION_KEY
         sync: false

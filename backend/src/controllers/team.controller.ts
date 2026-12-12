@@ -862,7 +862,8 @@ export async function authenticateTeamWithGoogle(request: Request, response: Res
   const input = teamGoogleAuthSchema.parse(request.body)
   let identity
   try {
-    identity = await getFirebaseAdminAuth().verifyIdToken(input.idToken, true)
+    // ID-token signature checks use Firebase's public certs; revocation lookups require service-account credentials.
+    identity = await getFirebaseAdminAuth().verifyIdToken(input.idToken)
   } catch (caught) {
     const code = typeof caught === 'object' && caught !== null && 'code' in caught
       ? caught.code
