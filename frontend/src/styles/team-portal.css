@@ -3139,7 +3139,7 @@
   .team-page-account .team-mobile-menu-toggle { color: #202b23; }
   .team-page-account .team-mobile-menu-toggle:hover { color: #202b23; background: transparent; }
   .team-page-account .team-mobile-menu-toggle.is-active,
-  .team-page-account .team-mobile-menu-toggle.is-active:hover { color: #176b48; background: #e8f3ec; }
+  .team-page-account .team-mobile-menu-toggle.is-active:hover { color: #176b48; background: transparent; }
   .team-page-account .team-mobile-menu-toggle:focus-visible { outline-color: rgb(23 107 72 / 35%); }
   .team-page-account .team-account-main {
     padding: 22px 16px calc(92px + env(safe-area-inset-bottom));
