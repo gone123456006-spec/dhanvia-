@@ -1585,6 +1585,12 @@
 .team-profile-photo-row small { color: #687079; font-size: 12px; }
 .team-profile-photo { width: 68px; height: 68px; flex: 0 0 auto; border-radius: 50%; object-fit: cover; }
 .team-profile-photo-placeholder { display: grid; place-items: center; color: #176b48; background: #e7f2eb; font-size: 24px; font-weight: 700; }
+.team-profile-photo-button { position: relative; display: grid; width: 72px; height: 72px; flex: 0 0 auto; place-items: center; padding: 0; overflow: visible; border: 2px solid #dcebe1; border-radius: 50%; background: #e7f2eb; cursor: pointer; }
+.team-profile-photo-button .team-profile-photo { width: 100%; height: 100%; border-radius: 50%; }
+.team-profile-photo-edit { position: absolute; right: -2px; bottom: -2px; display: grid; width: 25px; height: 25px; place-items: center; border: 2px solid #fff; border-radius: 50%; color: #fff; background: #075e54; box-shadow: 0 1px 4px rgb(32 40 48 / 22%); }
+.team-profile-photo-edit svg { width: 13px; height: 13px; }
+.team-profile-photo-button:hover .team-profile-photo-edit { background: #064e46; }
+.team-profile-photo-button:focus-visible { outline: 3px solid rgb(7 94 84 / 26%); outline-offset: 3px; }
 .team-profile-document-status { margin: 0 0 16px; color: #495057; font-size: 13px; }
 .team-profile-form input[type="file"] { width: 100%; padding: 10px; border: 1px solid #dadce0; border-radius: 8px; background: #fff; font-size: 12px; }
 .team-profile-form .team-form-note { display: block; margin-top: 5px; }
@@ -2816,4 +2822,305 @@
   .team-eligibility-form { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px; }
   .team-eligibility-form .team-form-actions { grid-column: auto; }
   .team-eligibility-checks li { grid-template-columns: 68px minmax(0, 1fr); gap: 8px; }
+}
+
+.team-mobile-nav-backdrop,
+.team-mobile-menu-toggle { display: none; }
+
+@media (max-width: 650px) {
+  .team-page-account { min-height: 100svh; overflow-x: clip; }
+  .team-page-account .team-account-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 0;
+    min-height: 100svh;
+    padding: 0;
+  }
+  .team-page-account .team-account-sidebar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: grid;
+    height: auto;
+    min-height: calc(60px + env(safe-area-inset-top));
+    grid-template-columns: minmax(0, 1fr) auto 40px;
+    grid-template-areas: "brand identity toggle";
+    align-items: center;
+    gap: 0 12px;
+    padding: calc(8px + env(safe-area-inset-top)) 16px 8px;
+    border: 0;
+    border-bottom: 1px solid #e8eaed;
+    background: rgb(255 255 255 / 96%);
+    box-shadow: 0 2px 8px rgb(60 64 67 / 6%);
+  }
+  .team-page-account .team-account-brand {
+    grid-area: brand;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+  .team-page-account .team-account-identity {
+    grid-area: identity;
+    width: 32px;
+    max-width: none;
+    justify-self: end;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .team-page-account .team-account-identity-copy { display: none; }
+  .team-page-account .team-account-avatar { width: 32px; height: 32px; }
+  .team-page-account .team-mobile-menu-toggle {
+    grid-area: toggle;
+    display: grid;
+    width: 40px;
+    height: 40px;
+    align-content: center;
+    justify-items: center;
+    gap: 5px;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    color: #263d30;
+    background: transparent;
+    cursor: pointer;
+  }
+  .team-page-account .team-mobile-menu-toggle span {
+    width: 20px;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+    transition: transform .18s ease, opacity .18s ease;
+  }
+  .team-page-account .team-mobile-menu-toggle.is-open span:first-child { transform: translateY(7px) rotate(45deg); }
+  .team-page-account .team-mobile-menu-toggle.is-open span:nth-child(2) { opacity: 0; }
+  .team-page-account .team-mobile-menu-toggle.is-open span:last-child { transform: translateY(-7px) rotate(-45deg); }
+  .team-page-account .team-mobile-menu-toggle.is-active { color: #174ea6; background: #e8f0fe; }
+  .team-page-account .team-mobile-menu-toggle:focus-visible { outline: 3px solid rgb(26 115 232 / 25%); outline-offset: 2px; }
+  .team-page-account .team-sidebar-section-label { display: none; }
+  .team-page-account .team-account-sidebar-app > .team-account-logout { display: none; }
+  .team-page-account .team-account-sidebar:not(.team-account-sidebar-app) > .team-account-logout {
+    display: block;
+    grid-area: identity;
+    width: auto;
+    min-width: 84px;
+    margin: 0;
+  }
+  .team-page-account .team-mobile-nav-backdrop {
+    position: fixed;
+    z-index: 40;
+    inset: calc(60px + env(safe-area-inset-top)) 0 0;
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: rgb(24 33 43 / 30%);
+  }
+  .team-page-account .team-account-nav {
+    position: fixed;
+    z-index: 50;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: minmax(62px, auto);
+    gap: 0;
+    width: 100%;
+    max-height: min(70svh, 460px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin: 0;
+    padding: 6px 6px calc(7px + env(safe-area-inset-bottom));
+    border: 0;
+    border-top: 1px solid #e2e6eb;
+    border-radius: 0;
+    background: rgb(255 255 255 / 98%);
+    box-shadow: 0 -4px 18px rgb(32 40 48 / 10%);
+    backdrop-filter: blur(14px);
+  }
+  .team-page-account .team-account-nav > button {
+    position: relative;
+    display: none;
+    min-width: 0;
+    min-height: 58px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 5px 2px;
+    border-radius: 10px;
+    color: #6b7280;
+    font-size: clamp(8px, 2.4vw, 10px);
+    line-height: 1.15;
+    text-align: center;
+    white-space: normal;
+  }
+  .team-page-account .team-account-nav > button[data-mobile-nav="overview"] {
+    display: flex;
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .team-page-account .team-account-nav > button[data-mobile-nav="leads"] {
+    display: flex;
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .team-page-account .team-account-nav > button[data-mobile-nav="submit"] {
+    display: flex;
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .team-page-account .team-account-nav > button[data-mobile-nav="earnings"] {
+    display: flex;
+    grid-column: 4;
+    grid-row: 1;
+  }
+  .team-page-account .team-account-nav > button svg { width: 21px; height: 21px; flex: 0 0 auto; }
+  .team-page-account .team-account-nav > button > span {
+    display: block;
+    max-width: 100%;
+    flex: 0 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .team-page-account .team-account-nav > button small {
+    position: absolute;
+    top: 2px;
+    right: calc(50% - 19px);
+    min-width: 16px;
+    height: 16px;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    padding: 0 4px;
+    border-radius: 99px;
+    color: #fff;
+    background: #d14343;
+    font-size: 9px;
+  }
+  .team-page-account .team-account-nav > button.is-active,
+  .team-page-account .team-account-nav > button[data-mobile-nav="overview"].is-active,
+  .team-page-account .team-account-nav > button[data-mobile-nav="leads"].is-active,
+  .team-page-account .team-account-nav > button[data-mobile-nav="submit"].is-active,
+  .team-page-account .team-account-nav > button[data-mobile-nav="earnings"].is-active {
+    color: #174ea6;
+    background: #e8f0fe;
+    box-shadow: none;
+  }
+  .team-page-account .team-account-nav.is-expanded {
+    top: calc(60px + env(safe-area-inset-top));
+    right: 0;
+    bottom: 0;
+    left: auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-auto-rows: minmax(52px, auto);
+    align-content: start;
+    gap: 5px;
+    width: min(360px, 100vw);
+    max-height: none;
+    padding: 12px 12px calc(16px + env(safe-area-inset-bottom));
+    border-top: 0;
+    border-left: 1px solid #e2e6eb;
+    border-radius: 0;
+    background: #fff;
+    box-shadow: -8px 0 30px rgb(32 40 48 / 12%);
+  }
+  .team-page-account .team-account-nav.is-expanded > button[data-mobile-nav="notifications"],
+  .team-page-account .team-account-nav.is-expanded > button[data-mobile-nav="training"],
+  .team-page-account .team-account-nav.is-expanded > button[data-mobile-nav="offers"],
+  .team-page-account .team-account-nav.is-expanded > button[data-mobile-nav="calculator"],
+  .team-page-account .team-account-nav.is-expanded > button[data-mobile-nav="eligibility"],
+  .team-page-account .team-account-nav.is-expanded > button[data-mobile-nav="account"],
+  .team-page-account .team-account-nav.is-expanded > button[data-mobile-nav="settings"] { display: flex; }
+  .team-page-account .team-account-nav.is-expanded > button[data-mobile-nav] {
+    display: flex;
+    grid-column: auto;
+    grid-row: auto;
+    min-height: 52px;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-size: 14px;
+    text-align: left;
+  }
+  .team-page-account .team-account-nav.is-expanded > button[data-mobile-nav] svg { width: 21px; height: 21px; }
+  .team-page-account .team-account-nav.is-expanded > button[data-mobile-nav] > span { flex: 1; text-align: left; }
+  .team-page-account .team-account-nav.is-expanded > button[data-mobile-nav] small { position: static; min-width: 20px; height: 20px; }
+  .team-page-account .team-account-main {
+    grid-column: 1;
+    grid-row: 2;
+    min-width: 0;
+    padding: 20px 14px calc(84px + env(safe-area-inset-bottom));
+  }
+  .team-page-account .team-account-heading { align-items: flex-start; gap: 10px; margin-bottom: 16px; }
+  .team-page-account .team-account-heading h2 { font-size: clamp(21px, 6vw, 26px); }
+  .team-page-account .team-account-heading > button { width: 100%; min-height: 46px; }
+  .team-page-account .team-dashboard-overview { gap: 12px; }
+  .team-page-account .team-dashboard-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .team-page-account .team-dashboard-stats > div { min-width: 0; min-height: 96px; padding: 12px; }
+  .team-page-account .team-dashboard-stats strong { font-size: clamp(20px, 6vw, 28px); }
+  .team-page-account .team-dashboard-card { min-width: 0; }
+}
+
+@media (max-width: 380px) {
+  .team-page-account .team-account-sidebar { padding-right: 12px; padding-left: 12px; }
+  .team-page-account .team-account-identity { max-width: 44vw; }
+  .team-page-account .team-account-main { padding-right: 11px; padding-left: 11px; }
+  .team-page-account .team-account-nav > button { font-size: 8px; }
+}
+
+.team-page-account .team-mobile-copy { display: none; }
+
+@media (max-width: 650px) {
+  .team-page-account .team-form-actions { bottom: calc(70px + env(safe-area-inset-bottom)); }
+  .team-page-account .team-calculator-launcher { bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .team-page-account .team-account-heading p,
+  .team-page-account .team-dashboard-card-header p { display: none; }
+  .team-page-account .team-dashboard-card-header p.team-mobile-summary { display: block; }
+  .team-page-account .team-desktop-copy { display: none; }
+  .team-page-account .team-mobile-copy { display: inline; }
+  .team-page-account .team-overview-progress-meta > span,
+  .team-page-account .team-overview-stats small,
+  .team-page-account .team-dashboard-actions small { display: none; }
+  .team-page-account .team-loan-calculator-floating {
+    right: 12px;
+    bottom: calc(76px + env(safe-area-inset-bottom));
+    width: min(320px, calc(100vw - 24px));
+    max-height: none;
+    overflow: visible;
+  }
+  .team-page-account .team-loan-calculator-floating .team-calculator-type-switch {
+    width: 100%;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 2px;
+  }
+  .team-page-account .team-loan-calculator-floating .team-calculator-type-switch button {
+    min-width: 0;
+    min-height: 28px;
+    flex: 1 1 0;
+    padding: 0 2px;
+    font-size: 9px;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .team-page-account .team-loan-calculator-floating .team-calculator-card { gap: 7px; padding: 9px; }
+  .team-page-account .team-loan-calculator-floating .team-calculator-controls { gap: 6px; }
+  .team-page-account .team-loan-calculator-floating .team-calculator-field { gap: 3px; font-size: 10px; }
+  .team-page-account .team-loan-calculator-floating .team-calculator-field-heading strong { display: block; font-size: 10px; }
+  .team-page-account .team-loan-calculator-floating .team-calculator-field > input[type="number"] { min-height: 32px; padding: 0 8px; font-size: 12px; }
+  .team-page-account .team-loan-calculator-floating .team-calculator-range { display: block; height: 12px; }
+  .team-page-account .team-loan-calculator-floating .team-calculator-result { gap: 4px; padding: 8px; }
+  .team-page-account .team-loan-calculator-floating .team-calculator-result > strong { font-size: 22px; }
+  .team-page-account .team-loan-calculator-floating .team-calculator-result dl { display: grid; margin-top: 2px; }
+  .team-page-account .team-loan-calculator-floating .team-calculator-result dl div { gap: 8px; padding: 4px 0; font-size: 10px; }
+  .team-page-account .team-loan-calculator-floating .team-calculator-floating-header > div > span { display: block; font-size: 9px; }
+  .team-page-account .team-loan-calculator-floating .team-calculator-disclaimer { display: block; margin: 0; font-size: 8px; line-height: 1.25; }
+  .team-page-account.team-mobile-menu-open .team-calculator-launcher,
+  .team-page-account.team-mobile-menu-open .team-loan-calculator-floating { display: none; }
 }

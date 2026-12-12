@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   ApiError,
   teamApi,
@@ -146,9 +146,13 @@ const hindiTranslations: Record<string, string> = {
   'Total repayment': 'कुल भुगतान',
   'Principal amount': 'मूल ऋण राशि',
   'Illustrative estimate only; default rate and term are examples. Actual EMI may vary by lender, fees, and loan terms.': 'यह केवल अनुमान है; डिफ़ॉल्ट ब्याज दर और अवधि उदाहरण हैं। वास्तविक EMI ऋणदाता, शुल्क और लोन की शर्तों के अनुसार बदल सकती है।',
+  'Quick EMI estimate': 'EMI का त्वरित अनुमान',
+  'Estimate only; actual offers vary by lender.': 'केवल अनुमान; वास्तविक ऑफ़र ऋणदाता के अनुसार बदल सकते हैं।',
   'Earnings': 'कमाई',
   'Account': 'खाता',
   'Settings': 'सेटिंग्स',
+  'More': 'और',
+  'Close menu': 'मेन्यू बंद करें',
   'Manage preferences and review the partner program policy.': 'अपनी प्राथमिकताएँ प्रबंधित करें और पार्टनर कार्यक्रम नीति पढ़ें।',
   'Partner Program Terms & Conditions': 'पार्टनर कार्यक्रम के नियम और शर्तें',
   'Read these terms before submitting or managing customer referrals.': 'ग्राहक रेफ़रल सबमिट या प्रबंधित करने से पहले ये शर्तें पढ़ें।',
@@ -165,6 +169,7 @@ const hindiTranslations: Record<string, string> = {
   'Your partner contact details and account status.': 'आपके पार्टनर संपर्क विवरण और खाते की स्थिति।',
   'Your referral progress': 'आपके रेफ़रल की प्रगति',
   'Follow each referral as it moves through the Dhanvia process.': 'Dhanvia प्रक्रिया में हर रेफ़रल की प्रगति देखें।',
+  'Track referrals here.': 'अपने रेफ़रल यहाँ देखें।',
   'referral': 'रेफ़रल',
   'referrals': 'रेफ़रल',
   'of your referrals completed': 'रेफ़रल पूरे हुए',
@@ -178,18 +183,25 @@ const hindiTranslations: Record<string, string> = {
   'Successfully completed': 'सफलतापूर्वक पूरे हुए',
   'Build your referral network': 'अपना रेफ़रल नेटवर्क बनाएँ',
   'Help customers find a loan option that fits their needs.': 'ग्राहकों को उनकी ज़रूरत के अनुसार ऋण विकल्प खोजने में मदद करें।',
+  'Find loans for customers.': 'ग्राहकों के लिए ऋण खोजें।',
   'Start with a customer who needs financing': 'वित्तीय सहायता चाहने वाले ग्राहक से शुरुआत करें',
+  'Refer a customer': 'ग्राहक रेफ़र करें',
   'Share their loan requirements and contact details securely, then follow progress from your referrals page.': 'उनकी ऋण आवश्यकताएँ और संपर्क विवरण सुरक्षित रूप से साझा करें, फिर रेफ़रल पेज पर प्रगति देखें।',
+  'Share loan needs securely; track progress here.': 'ऋण की ज़रूरत सुरक्षित रूप से साझा करें; प्रगति यहाँ देखें।',
   'Submit a customer referral': 'ग्राहक का रेफ़रल भेजें',
   'Partner tip': 'पार्टनर सुझाव',
   'Get the customer’s permission before sharing their details, and make sure the information is accurate.': 'विवरण साझा करने से पहले ग्राहक की अनुमति लें और जानकारी सही होने की पुष्टि करें।',
+  'Get permission before sharing customer details.': 'ग्राहक का विवरण साझा करने से पहले अनुमति लें।',
   'Know where your commission stands': 'अपने कमीशन की स्थिति जानें',
+  'Your commission': 'आपका कमीशन',
   'Eligible partners earn 3% of the verified disbursed loan amount. View review and payout updates in Earnings.': 'पात्र पार्टनर सत्यापित वितरित ऋण राशि का 3% कमाते हैं। कमाई में समीक्षा और भुगतान अपडेट देखें।',
+  'Earn 3% on verified disbursed loans. Track payouts here.': 'सत्यापित ऋण वितरण पर 3% कमाएँ। भुगतान यहाँ देखें।',
   'View earnings': 'कमाई देखें',
   'Recent referrals': 'हाल के रेफ़रल',
   'Your latest submitted customer leads': 'आपकी हाल ही में भेजी गई ग्राहक लीड',
   'View all': 'सभी देखें',
   'No referrals yet. Submit a lead to see its progress here.': 'अभी कोई रेफ़रल नहीं है। प्रगति देखने के लिए लीड भेजें।',
+  'No referrals yet.': 'अभी कोई रेफ़रल नहीं।',
   'Referral pipeline': 'रेफ़रल प्रक्रिया',
   'Current status of your leads': 'आपकी लीड की वर्तमान स्थिति',
   'Lead updates': 'लीड अपडेट',
@@ -244,6 +256,7 @@ const hindiTranslations: Record<string, string> = {
   'Complete your contact, state, and identity details before submitting leads.': 'लीड सबमिट करने से पहले अपनी संपर्क, राज्य और पहचान संबंधी जानकारी पूरी करें।',
   'Your partner account is awaiting admin approval.': 'आपका पार्टनर खाता एडमिन की स्वीकृति की प्रतीक्षा में है।',
   'You can explore the dashboard and complete your profile now. Lead submission will be available after approval and profile completion.': 'आप अभी डैशबोर्ड देख सकते हैं और अपनी प्रोफ़ाइल पूरी कर सकते हैं। स्वीकृति और प्रोफ़ाइल पूरी होने के बाद लीड सबमिट कर पाएँगे।',
+  'Complete your profile; referrals unlock after approval.': 'अपनी प्रोफ़ाइल पूरी करें; स्वीकृति के बाद रेफ़रल सबमिट करें।',
   'You can explore the portal, but lead submission is disabled until your account is approved.': 'आप पोर्टल देख सकते हैं, लेकिन खाता स्वीकृत होने तक लीड सबमिट नहीं कर सकते।',
   'Name, mobile, state and district, Aadhaar number, profile photo, and Aadhaar document are required before lead submission.': 'लीड सबमिट करने से पहले नाम, मोबाइल, राज्य और जिला, आधार नंबर, प्रोफ़ाइल फ़ोटो और आधार दस्तावेज़ देना आवश्यक है।',
   'Earnings and payout details will be available after your partner account is approved.': 'पार्टनर खाता स्वीकृत होने के बाद कमाई और भुगतान विवरण उपलब्ध होंगे।',
@@ -265,6 +278,7 @@ const hindiTranslations: Record<string, string> = {
   'Profile photo added': 'प्रोफ़ाइल फ़ोटो जोड़ी गई',
   'Profile photo selected': 'प्रोफ़ाइल फ़ोटो चुनी गई',
   'Profile photo needed': 'प्रोफ़ाइल फ़ोटो आवश्यक',
+  'Change profile photo': 'प्रोफ़ाइल फ़ोटो बदलें',
   'JPEG, PNG, WebP or HEIC · up to 10 MB': 'JPEG, PNG, WebP या HEIC · अधिकतम 10 MB',
   'Your profile photo': 'आपकी प्रोफ़ाइल फ़ोटो',
   'PDF containing both sides uploaded': 'दोनों तरफ़ वाला PDF अपलोड किया गया',
@@ -874,7 +888,10 @@ function LoanCalculatorContent({
           </dl>
         </aside>
       </div>
-      <p className="team-calculator-disclaimer">{t('Illustrative estimate only; default rate and term are examples. Actual EMI may vary by lender, fees, and loan terms.')}</p>
+      <p className="team-calculator-disclaimer">
+        <span className="team-desktop-copy">{t('Illustrative estimate only; default rate and term are examples. Actual EMI may vary by lender, fees, and loan terms.')}</span>
+        <span className="team-mobile-copy">{t('Estimate only; actual offers vary by lender.')}</span>
+      </p>
     </div>
   )
 }
@@ -1165,12 +1182,14 @@ export function TeamPortalPage() {
   const [savingProfile, setSavingProfile] = useState(false)
   const [profilePhotoFile, setProfilePhotoFile] = useState<File | null>(null)
   const [profilePhotoPreview, setProfilePhotoPreview] = useState<string | null>(null)
+  const profilePhotoInputRef = useRef<HTMLInputElement>(null)
   const [aadhaarPdfFile, setAadhaarPdfFile] = useState<File | null>(null)
   const [partnerProfileForm, setPartnerProfileForm] = useState({ name: '', phone: '', state: '', district: '', aadhaarNumber: '' })
   const [sessionError, setSessionError] = useState('')
   const [identity, setIdentity] = useState({ name: '', email: '', phone: '' })
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('signup')
   const [accountTab, setAccountTab] = useState<TeamTab>(teamTabFromPath)
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [isCalculatorOpen, setIsCalculatorOpen] = useState(false)
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(() => leadDetailsIdFromPath())
   const [busy, setBusy] = useState(false)
@@ -1196,6 +1215,7 @@ export function TeamPortalPage() {
   const [eligibilityChecked, setEligibilityChecked] = useState(false)
   const [showPayoutForm, setShowPayoutForm] = useState(false)
   const t = (text: string) => translate(language, text)
+  const isMobileMoreActive = ['notifications', 'training', 'offers', 'calculator', 'eligibility', 'account', 'settings'].includes(accountTab)
   const memberStatus = member?.status
   const uploadedDocumentNames = [
     ...manualDocuments.map((document) => document.name),
@@ -1203,6 +1223,15 @@ export function TeamPortalPage() {
   ]
   const hasPanDocument = uploadedDocumentNames.some((name) => matchesIdentityDocument(name, 'pan'))
   const hasAadhaarDocument = uploadedDocumentNames.some((name) => matchesIdentityDocument(name, 'aadhaar'))
+
+  useEffect(() => {
+    if (!mobileNavOpen) return
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileNavOpen(false)
+    }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [mobileNavOpen])
   const toastMessage = error || sessionError
   const calculatorResults = calculateEmi(calculatorAmount, calculatorRate, calculatorMonths)
   const eligibilityIncome = eligibilityLoanType === 'Business Loan' ? eligibilityForm.monthlyBusinessProfit : eligibilityForm.monthlyIncome
@@ -1281,6 +1310,7 @@ export function TeamPortalPage() {
   }
 
   function navigateToTab(tab: StandardTeamTab) {
+    setMobileNavOpen(false)
     if (window.location.pathname !== teamTabPaths[tab]) {
       window.history.pushState({ teamTab: tab }, '', teamTabPaths[tab])
     }
@@ -1952,7 +1982,7 @@ export function TeamPortalPage() {
   const selectedLead = leads.find((item) => item._id === selectedLeadId)
 
   return (
-    <section className={`team-page${member ? ' team-page-account' : ' team-page-auth'}`} aria-labelledby="team-page-title">
+    <section className={`team-page${member ? ' team-page-account' : ' team-page-auth'}${mobileNavOpen ? ' team-mobile-menu-open' : ''}`} aria-labelledby="team-page-title">
       {toastMessage && (
         <div className="team-submit-toast" role="alert">
           <span>{toastMessage}</span>
@@ -1968,7 +1998,7 @@ export function TeamPortalPage() {
           </div>
         ) : member ? (member.status !== 'rejected' ? (
           <div className="team-account-layout">
-            <aside className="team-account-sidebar" aria-label={t('Partner account')}>
+            <aside className="team-account-sidebar team-account-sidebar-app" aria-label={t('Partner account')}>
               <div className="team-account-brand">
                 <div className="team-account-brand-copy"><strong>Dhanvia.</strong><small>{t('PARTNER WORKSPACE')}</small></div>
               </div>
@@ -1978,50 +2008,63 @@ export function TeamPortalPage() {
                   : <span className="team-account-avatar" aria-hidden="true">{member.name.trim().charAt(0).toUpperCase() || 'P'}</span>}
                 <span className="team-account-identity-copy"><strong>{member.name}</strong><small>{t('Partner account')}</small></span>
               </div>
+              <button
+                type="button"
+                className={`team-mobile-menu-toggle${mobileNavOpen ? ' is-open' : isMobileMoreActive ? ' is-active' : ''}`}
+                aria-expanded={mobileNavOpen}
+                aria-controls="team-account-navigation"
+                aria-label={t(mobileNavOpen ? 'Close menu' : 'More')}
+                onClick={() => setMobileNavOpen((open) => !open)}
+              >
+                <span aria-hidden="true" />
+                <span aria-hidden="true" />
+                <span aria-hidden="true" />
+              </button>
               <span className="team-sidebar-section-label">{t('WORKSPACE')}</span>
-              <nav className="team-account-nav" aria-label={t('Partner dashboard')}>
-                <button type="button" className={accountTab === 'overview' ? 'is-active' : ''} aria-current={accountTab === 'overview' ? 'page' : undefined} onClick={() => navigateToTab('overview')}>
+              {mobileNavOpen && <button type="button" className="team-mobile-nav-backdrop" aria-label={t('Close menu')} onClick={() => setMobileNavOpen(false)} />}
+              <nav id="team-account-navigation" className={`team-account-nav${mobileNavOpen ? ' is-expanded' : ''}`} aria-label={t('Partner dashboard')}>
+                <button type="button" data-mobile-nav="overview" className={accountTab === 'overview' ? 'is-active' : ''} aria-current={accountTab === 'overview' ? 'page' : undefined} onClick={() => navigateToTab('overview')}>
                   <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.8" /><rect x="13.5" y="3.5" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.8" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.8" /><rect x="13.5" y="13.5" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.8" /></svg>
                   <span>{t('Overview')}</span>
                 </button>
-                <button type="button" className={accountTab === 'submit' ? 'is-active' : ''} aria-current={accountTab === 'submit' ? 'page' : undefined} onClick={() => navigateToTab('submit')}>
+                <button type="button" data-mobile-nav="submit" className={accountTab === 'submit' ? 'is-active' : ''} aria-current={accountTab === 'submit' ? 'page' : undefined} onClick={() => navigateToTab('submit')}>
                   <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /><rect x="3" y="3" width="18" height="18" rx="4" stroke="currentColor" strokeWidth="1.6" /></svg>
                   <span>{t('Submit a lead')}</span>
                 </button>
-                <button type="button" className={accountTab === 'leads' || accountTab === 'leadDetails' ? 'is-active' : ''} aria-current={accountTab === 'leads' || accountTab === 'leadDetails' ? 'page' : undefined} onClick={() => navigateToTab('leads')}>
+                <button type="button" data-mobile-nav="leads" className={accountTab === 'leads' || accountTab === 'leadDetails' ? 'is-active' : ''} aria-current={accountTab === 'leads' || accountTab === 'leadDetails' ? 'page' : undefined} onClick={() => navigateToTab('leads')}>
                   <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="2.5" stroke="currentColor" strokeWidth="1.8" /><path d="M8 3v3M16 3v3M8 10h8M8 14h5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
                   <span>{t('My leads')}</span><small>{leads.length}</small>
                 </button>
-                <button type="button" className={accountTab === 'notifications' ? 'is-active' : ''} aria-current={accountTab === 'notifications' ? 'page' : undefined} onClick={() => navigateToTab('notifications')}>
+                <button type="button" data-mobile-nav="notifications" className={accountTab === 'notifications' ? 'is-active' : ''} aria-current={accountTab === 'notifications' ? 'page' : undefined} onClick={() => navigateToTab('notifications')}>
                   <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
                   <span>{t('Notifications')}</span>
                   {unreadNotificationCount > 0 && <small aria-label={`${unreadNotificationCount} ${t('unread updates')}`}>{unreadNotificationCount}</small>}
                 </button>
-                <button type="button" className={accountTab === 'training' ? 'is-active' : ''} aria-current={accountTab === 'training' ? 'page' : undefined} onClick={() => navigateToTab('training')}>
+                <button type="button" data-mobile-nav="training" className={accountTab === 'training' ? 'is-active' : ''} aria-current={accountTab === 'training' ? 'page' : undefined} onClick={() => navigateToTab('training')}>
                   <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H20v17H7.5A2.5 2.5 0 0 0 5 21.5v-17Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /><path d="M5 18.5A2.5 2.5 0 0 1 7.5 16H20M9 7h7M9 10.5h7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
                   <span>{t('Training')}</span>
                 </button>
-                <button type="button" className={accountTab === 'offers' ? 'is-active' : ''} aria-current={accountTab === 'offers' ? 'page' : undefined} onClick={() => navigateToTab('offers')}>
+                <button type="button" data-mobile-nav="offers" className={accountTab === 'offers' ? 'is-active' : ''} aria-current={accountTab === 'offers' ? 'page' : undefined} onClick={() => navigateToTab('offers')}>
                   <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 13 13 20l-9-9V4h7l9 9Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /><circle cx="8" cy="8" r="1.4" fill="currentColor" /></svg>
                   <span>{t('Offers')}</span>
                 </button>
-                <button type="button" className={accountTab === 'calculator' ? 'is-active' : ''} aria-current={accountTab === 'calculator' ? 'page' : undefined} onClick={() => navigateToTab('calculator')}>
+                <button type="button" data-mobile-nav="calculator" className={accountTab === 'calculator' ? 'is-active' : ''} aria-current={accountTab === 'calculator' ? 'page' : undefined} onClick={() => navigateToTab('calculator')}>
                   <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2.5" stroke="currentColor" strokeWidth="1.8" /><path d="M8 7h8v3H8zM8 14h2M14 14h2M8 18h2M14 18h2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
                   <span>{t('Loan calculator')}</span>
                 </button>
-                <button type="button" className={accountTab === 'eligibility' ? 'is-active' : ''} aria-current={accountTab === 'eligibility' ? 'page' : undefined} onClick={() => navigateToTab('eligibility')}>
+                <button type="button" data-mobile-nav="eligibility" className={accountTab === 'eligibility' ? 'is-active' : ''} aria-current={accountTab === 'eligibility' ? 'page' : undefined} onClick={() => navigateToTab('eligibility')}>
                   <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 19 6v5c0 4.5-2.8 7.7-7 10-4.2-2.3-7-5.5-7-10V6l7-3Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /><path d="m9 12 2 2 4-4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
                   <span>{t('Eligibility checker')}</span>
                 </button>
-                <button type="button" className={accountTab === 'earnings' ? 'is-active' : ''} aria-current={accountTab === 'earnings' ? 'page' : undefined} onClick={() => navigateToTab('earnings')}>
+                <button type="button" data-mobile-nav="earnings" className={accountTab === 'earnings' ? 'is-active' : ''} aria-current={accountTab === 'earnings' ? 'page' : undefined} onClick={() => navigateToTab('earnings')}>
                   <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" stroke="currentColor" strokeWidth="1.8" /><path d="M3 9h18M7.5 14h3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
                   <span>{t('Earnings')}</span>
                 </button>
-                <button type="button" className={accountTab === 'account' ? 'is-active' : ''} aria-current={accountTab === 'account' ? 'page' : undefined} onClick={() => navigateToTab('account')}>
+                <button type="button" data-mobile-nav="account" className={accountTab === 'account' ? 'is-active' : ''} aria-current={accountTab === 'account' ? 'page' : undefined} onClick={() => navigateToTab('account')}>
                   <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.5" stroke="currentColor" strokeWidth="1.8" /><path d="M4.5 20a7.5 7.5 0 0 1 15 0" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
                   <span>{t('Account')}</span>
                 </button>
-                <button type="button" className={accountTab === 'settings' ? 'is-active' : ''} aria-current={accountTab === 'settings' ? 'page' : undefined} onClick={() => navigateToTab('settings')}>
+                <button type="button" data-mobile-nav="settings" className={accountTab === 'settings' ? 'is-active' : ''} aria-current={accountTab === 'settings' ? 'page' : undefined} onClick={() => navigateToTab('settings')}>
                   <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z" stroke="currentColor" strokeWidth="1.8" /><path d="m19.4 15 .1.1a1.8 1.8 0 1 1-2.5 2.5l-.1-.1a1.8 1.8 0 0 0-3 .8v.2a1.8 1.8 0 1 1-3.6 0v-.2a1.8 1.8 0 0 0-3-.8l-.1.1a1.8 1.8 0 1 1-2.5-2.5l.1-.1a1.8 1.8 0 0 0-.8-3H4a1.8 1.8 0 1 1 0-3.6h.2a1.8 1.8 0 0 0 .8-3l-.1-.1a1.8 1.8 0 1 1 2.5-2.5l.1.1a1.8 1.8 0 0 0 3-.8V2a1.8 1.8 0 1 1 3.6 0v.2a1.8 1.8 0 0 0 3 .8l.1-.1a1.8 1.8 0 1 1 2.5 2.5l-.1.1a1.8 1.8 0 0 0 .8 3h.2a1.8 1.8 0 1 1 0 3.6H20a1.8 1.8 0 0 0-.6 2.9Z" stroke="currentColor" strokeWidth="1.5" /></svg>
                   <span>{t('Settings')}</span>
                 </button>
@@ -2042,7 +2085,10 @@ export function TeamPortalPage() {
                 <section className="team-profile-required-alert team-approval-banner" role="status">
                   <div>
                     <strong>{t('Your partner account is awaiting admin approval.')}</strong>
-                    <p>{t('You can explore the dashboard and complete your profile now. Lead submission will be available after approval and profile completion.')}</p>
+                    <p>
+                      <span className="team-desktop-copy">{t('You can explore the dashboard and complete your profile now. Lead submission will be available after approval and profile completion.')}</span>
+                      <span className="team-mobile-copy">{t('Complete your profile; referrals unlock after approval.')}</span>
+                    </p>
                   </div>
                   {!member.profileComplete && <button type="button" onClick={() => navigateToTab('account')}>{t('Complete your profile')}</button>}
                 </section>
@@ -2058,7 +2104,13 @@ export function TeamPortalPage() {
                   </div>
                   <section className="team-dashboard-card team-overview-progress-card" aria-labelledby="team-overview-progress-heading">
                     <div className="team-dashboard-card-header">
-                      <div><h3 id="team-overview-progress-heading">{t('Your referral progress')}</h3><p>{t('Follow each referral as it moves through the Dhanvia process.')}</p></div>
+                      <div>
+                        <h3 id="team-overview-progress-heading">{t('Your referral progress')}</h3>
+                        <p className="team-mobile-summary">
+                          <span className="team-desktop-copy">{t('Follow each referral as it moves through the Dhanvia process.')}</span>
+                          <span className="team-mobile-copy">{t('Track referrals here.')}</span>
+                        </p>
+                      </div>
                       <span className="team-overview-count">{leads.length} {t(leads.length === 1 ? 'referral' : 'referrals')}</span>
                     </div>
                     <div className="team-overview-progress-summary"><strong>{completedPercentage}%</strong><span>{t('of your referrals completed')}</span></div>
@@ -2074,7 +2126,13 @@ export function TeamPortalPage() {
                   </section>
                   <section className="team-dashboard-card team-overview-guide" aria-labelledby="team-overview-guide-heading">
                     <div className="team-dashboard-card-header">
-                      <div><h3 id="team-overview-guide-heading">{t('Build your referral network')}</h3><p>{t('Help customers find a loan option that fits their needs.')}</p></div>
+                    <div>
+                      <h3 id="team-overview-guide-heading">{t('Build your referral network')}</h3>
+                      <p className="team-mobile-summary">
+                        <span className="team-desktop-copy">{t('Help customers find a loan option that fits their needs.')}</span>
+                        <span className="team-mobile-copy">{t('Find loans for customers.')}</span>
+                      </p>
+                    </div>
                     </div>
                     <div className="team-overview-guide-content">
                       <div className="team-overview-illustration" aria-hidden="true">
@@ -2083,20 +2141,49 @@ export function TeamPortalPage() {
                           <path d="M18 22h10M18 28h7M32 29v13M25.5 35.5h13" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
                         </svg>
                       </div>
-                      <div><h4>{t('Start with a customer who needs financing')}</h4><p>{t('Share their loan requirements and contact details securely, then follow progress from your referrals page.')}</p></div>
+                      <div>
+                        <h4>
+                          <span className="team-desktop-copy">{t('Start with a customer who needs financing')}</span>
+                          <span className="team-mobile-copy">{t('Refer a customer')}</span>
+                        </h4>
+                        <p>
+                          <span className="team-desktop-copy">{t('Share their loan requirements and contact details securely, then follow progress from your referrals page.')}</span>
+                          <span className="team-mobile-copy">{t('Share loan needs securely; track progress here.')}</span>
+                        </p>
+                      </div>
                     </div>
                     <button type="button" className="team-overview-wide-action" onClick={() => navigateToTab('submit')}>{t('Submit a customer referral')}</button>
-                    <div className="team-overview-tip"><strong>{t('Partner tip')}</strong><span>{t('Get the customer’s permission before sharing their details, and make sure the information is accurate.')}</span></div>
+                    <div className="team-overview-tip">
+                      <strong>{t('Partner tip')}</strong>
+                      <span>
+                        <span className="team-desktop-copy">{t('Get the customer’s permission before sharing their details, and make sure the information is accurate.')}</span>
+                        <span className="team-mobile-copy">{t('Get permission before sharing customer details.')}</span>
+                      </span>
+                    </div>
                   </section>
                   <section className="team-overview-commission" aria-label={t('Commission information')}>
                     <div className="team-overview-commission-mark" aria-hidden="true">3%</div>
-                    <div><strong>{t('Know where your commission stands')}</strong><p>{t('Eligible partners earn 3% of the verified disbursed loan amount. View review and payout updates in Earnings.')}</p></div>
+                    <div>
+                      <strong>
+                        <span className="team-desktop-copy">{t('Know where your commission stands')}</span>
+                        <span className="team-mobile-copy">{t('Your commission')}</span>
+                      </strong>
+                      <p>
+                        <span className="team-desktop-copy">{t('Eligible partners earn 3% of the verified disbursed loan amount. View review and payout updates in Earnings.')}</span>
+                        <span className="team-mobile-copy">{t('Earn 3% on verified disbursed loans. Track payouts here.')}</span>
+                      </p>
+                    </div>
                     <button type="button" onClick={() => navigateToTab('earnings')}>{t('View earnings')}</button>
                   </section>
                   <div className="team-dashboard-lower">
                     <section className="team-dashboard-card team-recent-leads">
                       <div className="team-dashboard-card-header"><div><h3>{t('Recent referrals')}</h3><p>{t('Your latest submitted customer leads')}</p></div><button type="button" onClick={() => navigateToTab('leads')}>{t('View all')}</button></div>
-                      {leads.length === 0 ? <p className="team-empty">{t('No referrals yet. Submit a lead to see its progress here.')}</p> : <TeamLeadTable language={language} leads={leads.slice(0, 5)} onViewDetails={openLeadDetails} onEdit={editLead} onWithdraw={withdrawLead} withdrawingLeadId={withdrawingLeadId} />}
+                      {leads.length === 0 ? (
+                        <p className="team-empty">
+                          <span className="team-desktop-copy">{t('No referrals yet. Submit a lead to see its progress here.')}</span>
+                          <span className="team-mobile-copy">{t('No referrals yet.')}</span>
+                        </p>
+                      ) : <TeamLeadTable language={language} leads={leads.slice(0, 5)} onViewDetails={openLeadDetails} onEdit={editLead} onWithdraw={withdrawLead} withdrawingLeadId={withdrawingLeadId} />}
                     </section>
                     <section className="team-dashboard-card team-pipeline-card">
                       <div className="team-dashboard-card-header"><div><h3>{t('Referral pipeline')}</h3><p>{t('Current status of your leads')}</p></div></div>
@@ -2472,11 +2559,16 @@ export function TeamPortalPage() {
                       <span className={`team-profile-status${member.profileComplete ? '' : ' is-incomplete'}`}><i /> {member.profileComplete ? t('Complete') : t('Incomplete')}</span>
                     </div>
                     <div className="team-profile-photo-row">
-                      {profilePhotoPreview
-                        ? <img className="team-profile-photo" src={profilePhotoPreview} alt={t('Your profile photo')} />
-                        : member.profilePhotoUploaded
-                          ? <img className="team-profile-photo" src={teamApi.profileFileUrl('photo')} alt={t('Your profile photo')} />
-                        : <span className="team-profile-photo team-profile-photo-placeholder" aria-hidden="true">{member.name.trim().charAt(0).toUpperCase() || 'P'}</span>}
+                      <button type="button" className="team-profile-photo-button" aria-label={t('Change profile photo')} onClick={() => profilePhotoInputRef.current?.click()}>
+                        {profilePhotoPreview
+                          ? <img className="team-profile-photo" src={profilePhotoPreview} alt="" />
+                          : member.profilePhotoUploaded
+                            ? <img className="team-profile-photo" src={teamApi.profileFileUrl('photo')} alt="" />
+                            : <span className="team-profile-photo team-profile-photo-placeholder" aria-hidden="true">{member.name.trim().charAt(0).toUpperCase() || 'P'}</span>}
+                        <span className="team-profile-photo-edit" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none"><path d="M4 8h3l1.5-2h7L17 8h3v11H4V8Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /><circle cx="12" cy="13" r="3.2" stroke="currentColor" strokeWidth="1.8" /></svg>
+                        </span>
+                      </button>
                       <div>
                         <strong>{profilePhotoFile ? t('Profile photo selected') : member.profilePhotoUploaded ? t('Profile photo added') : t('Profile photo needed')}</strong>
                         <small>{t('JPEG, PNG, WebP or HEIC · up to 10 MB')}</small>
@@ -2541,7 +2633,7 @@ export function TeamPortalPage() {
                       </label>
                       <label className="team-field">
                         <span className="team-field-label">{t('Profile photo')} {!member.profilePhotoUploaded && <span className="team-required" aria-hidden="true">*</span>}</span>
-                        <input required={!member.profilePhotoUploaded} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" capture="user" onChange={(event) => {
+                        <input ref={profilePhotoInputRef} required={!member.profilePhotoUploaded} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" capture="user" onChange={(event) => {
                           const file = event.currentTarget.files?.[0] ?? null
                           setProfilePhotoFile(file)
                           setProfilePhotoPreview(file ? URL.createObjectURL(file) : null)
@@ -2928,7 +3020,10 @@ export function TeamPortalPage() {
               <header className="team-calculator-floating-header">
                 <div>
                   <strong id="team-floating-calculator-title">{t('Loan calculator')}</strong>
-                  <span>{t('Estimate your monthly EMI and total interest for home, personal, and business loans.')}</span>
+                  <span>
+                    <span className="team-desktop-copy">{t('Estimate your monthly EMI and total interest for home, personal, and business loans.')}</span>
+                    <span className="team-mobile-copy">{t('Quick EMI estimate')}</span>
+                  </span>
                 </div>
                 <button className="team-calculator-close" type="button" aria-label={t('Close loan calculator')} onClick={() => setIsCalculatorOpen(false)}>×</button>
               </header>
