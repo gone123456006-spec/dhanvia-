@@ -46,8 +46,6 @@ const schema = z.object({
   BREVO_SMTP_KEY: z.string().trim().min(1).optional(),
   BREVO_SENDER_EMAIL: z.email().optional(),
   FIREBASE_PROJECT_ID: z.string().trim().min(1).default('pranavone-d3ec9'),
-  FIREBASE_CLIENT_EMAIL: z.email().optional(),
-  FIREBASE_PRIVATE_KEY: z.string().trim().min(1).optional(),
   TEAM_PAYOUT_ENCRYPTION_KEY: optionalEncryptionKey,
   /** Set automatically by Render to the service's public URL. */
   RENDER_EXTERNAL_URL: z.url().optional(),
@@ -115,8 +113,6 @@ export const env = {
   brevoSmtpKey: values.BREVO_SMTP_KEY,
   brevoSenderEmail: values.BREVO_SENDER_EMAIL,
   firebaseProjectId: values.FIREBASE_PROJECT_ID,
-  firebaseClientEmail: values.FIREBASE_CLIENT_EMAIL,
-  firebasePrivateKey: values.FIREBASE_PRIVATE_KEY,
   teamPayoutEncryptionKey: values.TEAM_PAYOUT_ENCRYPTION_KEY,
 }
 
