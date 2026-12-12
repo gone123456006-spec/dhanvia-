@@ -35,3 +35,35 @@ services:
         value: "5"
       - key: RUN_JOBS
         value: "true"
+      - key: BREVO_SMTP_HOST
+        value: smtp-relay.brevo.com
+      - key: BREVO_SMTP_PORT
+        value: "2525"
+      - key: BREVO_SMTP_LOGIN
+        sync: false
+      - key: BREVO_SMTP_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        sync: false
+      - key: VITE_FIREBASE_API_KEY
+        value: AIzaSyDx0y9zfMSSiTkP_IcafMr6tFpuPy4uOF8
+      - key: VITE_FIREBASE_AUTH_DOMAIN
+        value: pranavone-d3ec9.firebaseapp.com
+      - key: VITE_FIREBASE_PROJECT_ID
+        value: pranavone-d3ec9
+      - key: VITE_FIREBASE_STORAGE_BUCKET
+        value: pranavone-d3ec9.firebasestorage.app
+      - key: VITE_FIREBASE_MESSAGING_SENDER_ID
+        value: "83067141600"
+      - key: VITE_FIREBASE_APP_ID
+        value: 1:83067141600:web:6ec17f1ecc421a73d03f85
+      - key: VITE_FIREBASE_MEASUREMENT_ID
+        value: G-V0SHJ21XN1
+      - key: FIREBASE_PROJECT_ID
+        value: pranavone-d3ec9
+      - key: FIREBASE_CLIENT_EMAIL
+        sync: false
+      - key: FIREBASE_PRIVATE_KEY
+        sync: false
+      - key: TEAM_PAYOUT_ENCRYPTION_KEY
+        sync: false
